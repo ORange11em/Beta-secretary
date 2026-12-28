@@ -1,0 +1,514 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orange Fit 1 and Beta Secretary 1",
+  "oneOf": [
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/book"
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "schemaVersion"
+                ]
+              },
+              {
+                "required": [
+                  "format"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "required": [
+        "format",
+        "schemaVersion",
+        "appVersion",
+        "exportedAt",
+        "timeZone",
+        "data",
+        "included",
+        "excluded"
+      ],
+      "properties": {
+        "format": {
+          "const": "beta-secretary"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "appVersion": {
+          "type": "string"
+        },
+        "exportedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/book"
+        },
+        "included": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "id",
+        "date"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "date": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "count": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "day": {
+      "type": "object",
+      "properties": {
+        "waterMl": {
+          "$ref": "#/$defs/count"
+        },
+        "steps": {
+          "$ref": "#/$defs/count"
+        },
+        "preWorkoutWater": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "postureDesk": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "postureSleep": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "healthNotes": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "symptoms": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "mood": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "glowUp": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "sleep": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "durationMins": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "alarmLogs": {
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "bedStartedAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 253402300799999
+            }
+          }
+        },
+        "workout": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "checks": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "cardioRounds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "restUntil": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 253402300799999
+            },
+            "circuitStartedAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 253402300799999
+            },
+            "circuitElapsed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 420000
+            },
+            "circuitTarget": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 7
+            }
+          }
+        },
+        "nutrition": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "extraItems": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "object"
+              }
+            },
+            "scannedMeals": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "finance": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "required": [
+            "type",
+            "amount",
+            "time",
+            "category"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "income",
+                "expense"
+              ]
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "time": {
+              "$ref": "#/$defs/time"
+            },
+            "category": {
+              "type": "string",
+              "minLength": 1
+            },
+            "createdAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 253402300799999
+            },
+            "sender": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "recipient": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "appointment": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "required": [
+            "title",
+            "startTime"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "startTime": {
+              "$ref": "#/$defs/time"
+            },
+            "endTime": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/time"
+                },
+                {
+                  "enum": [
+                    "",
+                    null
+                  ]
+                }
+              ]
+            },
+            "remindBeforeMins": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 525600
+            }
+          }
+        }
+      ]
+    },
+    "alarm": {
+      "type": "object",
+      "required": [
+        "id",
+        "time",
+        "days",
+        "enabled"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "once": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 253402300799999
+        },
+        "snoozeMins": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 1440
+        }
+      }
+    },
+    "book": {
+      "type": "object",
+      "required": [
+        "version",
+        "days"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "days": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/date"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/day"
+          }
+        },
+        "coachLog": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "bottleMl": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "weeklyNotes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bodyLogs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "activeSleepSession": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "financeEntries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finance"
+          }
+        },
+        "appointments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/appointment"
+          }
+        },
+        "alarms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/alarm"
+          }
+        },
+        "betaPhotos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "betaMessages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        }
+      }
+    }
+  }
+}

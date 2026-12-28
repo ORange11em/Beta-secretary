@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "days": {
+    "2024-02-29": {
+      "preWorkoutWater": false,
+      "steps": 0,
+      "waterMl": 1200,
+      "postureDesk": false,
+      "postureSleep": false,
+      "sleep": {
+        "bedTime": "23:00",
+        "wakeTime": "07:00",
+        "durationMins": 480,
+        "alarmLogs": []
+      },
+      "symptoms": {
+        "migraine": "none",
+        "rib": "none"
+      },
+      "workout": {
+        "checks": {
+          "demo": true
+        },
+        "cardioRounds": 0
+      },
+      "nutrition": {
+        "noodle": null,
+        "lunchStyle": null,
+        "lunchAddons": {
+          "extraMeat": false,
+          "twoEggs": false,
+          "lessCrackling": false
+        },
+        "sodiumSaver": {
+          "chili": false,
+          "sauce": false,
+          "noFishSauce": false
+        },
+        "dinnerSet": null,
+        "extraKcal": 0,
+        "extraProtein": 0,
+        "extraItems": [],
+        "scannedMeals": [],
+        "sodiumBloated": false,
+        "recovery": {
+          "recWater": false,
+          "recPotassium": false,
+          "recSteps": false
+        }
+      },
+      "mood": "",
+      "healthNotes": {},
+      "glowUp": {}
+    }
+  },
+  "coachLog": {
+    "messages": {},
+    "entries": {
+      "w": {
+        "type": "water",
+        "amount": 1200
+      }
+    }
+  },
+  "bottleMl": null,
+  "bodyLogs": [
+    {
+      "id": "b",
+      "date": "2024-02-29",
+      "weightKg": null,
+      "waistMinCm": 71
+    }
+  ],
+  "weeklyNotes": "",
+  "appointments": [
+    {
+      "id": "a",
+      "date": "2024-03-01",
+      "startTime": "09:00",
+      "endTime": "",
+      "title": "ส่งงาน"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "l",
+      "days": [
+        0,
+        6
+      ],
+      "time": "08:00",
+      "enabled": false
+    }
+  ],
+  "activeSleepSession": null,
+  "extraField": {
+    "ok": true
+  },
+  "financeEntries": [
+    {
+      "id": "f",
+      "type": "expense",
+      "category": "อื่น ๆ",
+      "date": "2024-02-29",
+      "time": "14:15:16",
+      "amount": 12345,
+      "note": "สมมติ",
+      "sender": "",
+      "recipient": "",
+      "reference": "",
+      "createdAt": 1709200000000
+    }
+  ]
+}
