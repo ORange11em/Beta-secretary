@@ -1,6 +1,7 @@
 package app.beta
 
 import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -77,10 +78,19 @@ fun daySummary(day: Obj) =
         .joinToString(" • ")
         .ifBlank { "มีบันทึกกิจกรรม" }
 
-fun LazyListScope.module(page: String, d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go) {
+fun LazyListScope.module(
+    page: String,
+    d: Desk,
+    b: Obj,
+    prefs: Prefs,
+    now: LocalDateTime,
+    go: Go,
+    slot: Int = 0,
+) {
     val key = now.toLocalDate().toString()
     val day = b.day(key)
-    item("summary") { Tag(thaiDate(now.toLocalDate()) + " • " + daySummary(day)) }
+    if (page !in setOf("workout", "food"))
+        item("summary") { Tag(thaiDate(now.toLocalDate()) + " • " + daySummary(day)) }
     item(page) {
         Stack {
             fun save(msg: String, vararg fields: Pair<String, JsonElement>) =
@@ -118,8 +128,8 @@ fun LazyListScope.module(page: String, d: Desk, b: Obj, prefs: Prefs, now: Local
                     }
                     Link("แก้จำนวนขวดผ่านแชต") { go("chat") }
                 }
-                "workout" -> Workout(d, b, key, prefs)
-                "food" -> Food(d, b, key)
+                "workout" -> Workout(d, b, key, prefs, slot, go)
+                "food" -> Food(d, b, key, prefs, slot, go)
                 "health" -> {
                     var steps by rememberSaveable(key) { mutableStateOf(day.text("steps")) }
                     var symptoms by
@@ -331,89 +341,566 @@ fun Progress(d: Desk, b: Obj, key: String, now: LocalDateTime) {
 }
 
 @Composable
-private fun Food(d: Desk, b: Obj, key: String) {
+private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) {
+    val t = telemetry
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val geminiStore = remember(ctx) { GeminiStore(ctx.applicationContext) }
+    val deviceStore = remember(ctx) { DeviceStore(ctx.applicationContext) }
+
     val day = b.day(key)
     val n = day.obj("nutrition")
     var food by draft(d, "food")
     var calories by draft(d, "kcal")
     var protein by draft(d, "protein")
     var sodium by draft(d, "sodium")
-    remember(n) { totals(n) }
-        ?.let { total ->
-            Tag("ประมาณจากค่าที่มี • ไม่รวมข้อมูลที่ขาด")
-            Text("${total.kcal} kcal • โปรตีน ${total.protein} กรัม • โซเดียม ${total.sodium} มก.")
-        }
-    MealSets(n) { next ->
-        d.edit(b, "อัปเดตมื้อแล้ว", b.editDay(key, day.change("nutrition" to next)))
-    }
     var window by draft(d, "window-" + key, n.text("window"))
-    Gallery(d, b, "food", key)
-    Entry("ชื่อมื้อหรือรายการอาหาร", food) { food = it }
-    if (food.isNotBlank()) ServiceButton(d, Feature.FOOD, food)
-    Entry("พลังงาน (kcal)", calories) { calories = it }
-    Entry("โปรตีน (กรัม)", protein) { protein = it }
-    Entry("โซเดียม (มก.)", sodium) { sodium = it }
-    Entry("ช่วงเวลากิน", window) { window = it }
-    Link("เก็บช่วงเวลากิน") {
-        d.edit(
-            b,
-            "บันทึกช่วงเวลาแล้ว",
-            b.editDay(key, day.change("nutrition" to n.change("window" to JsonPrimitive(window)))),
-        )
-    }
     var servings by rememberSaveable { mutableStateOf("1") }
-    Entry("จำนวนหน่วยที่กิน • กรอกสารอาหารต่อหน่วย", servings) { servings = it }
-    Action("บันทึกมื้อ") {
-        d.proposeEdit("food") { book ->
-            require(food.isNotBlank())
-            fun nutrient(s: String) =
-                if (s.isBlank()) JsonNull
-                else JsonPrimitive(s.toDouble().also { require(it in 0.0..100000.0) })
-            val item = buildJsonObject {
-                put("id", opId())
-                put("name", food)
-                put("qty", servings.toDouble().also { require(it in 0.01..100.0) })
-                put("kcal", nutrient(calories))
-                put("protein", nutrient(protein))
-                put("sodium", nutrient(sodium))
-                put("time", LocalTime.now().withNano(0).toString())
+
+    var scanMode by rememberSaveable { mutableStateOf(ScanMode.FOOD.name) }
+    val activeMode = ScanMode.valueOf(scanMode)
+    var scanning by remember { mutableStateOf(false) }
+    var scanNotice by remember { mutableStateOf("") }
+    var scanError by remember { mutableStateOf("") }
+    var scannedResult by remember { mutableStateOf<ScannedFood?>(null) }
+    var scannedJpeg by remember { mutableStateOf<String?>(null) }
+    var needsKeyPrompt by remember { mutableStateOf(false) }
+    var pendingPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingPhotoFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    fun applyScan(result: ScannedFood, jpeg: String) {
+        scannedResult = result
+        scannedJpeg = jpeg
+        food = result.name
+        result.kcal?.let { calories = it.toString() }
+        result.protein?.let { protein = it.toString() }
+        result.sodium?.let { sodium = it.toString() }
+        servings =
+            if (result.servings == result.servings.toLong().toDouble())
+                result.servings.toLong().toString()
+            else result.servings.toString()
+        scanError = ""
+        needsKeyPrompt = false
+        scanNotice =
+            when (result.source) {
+                "gemini" -> "เติมค่าจาก Gemini Vision แล้ว • ตรวจและกดบันทึกมื้อได้เลย"
+                "gemini-label" -> "อ่านฉลาก 7-11 ด้วย Gemini Vision แล้ว • ตรวจตัวเลขก่อนบันทึก"
+                "label-ocr" -> "อ่านฉลาก 7-11 ออฟไลน์ในเครื่องแล้ว • ตรวจตัวเลขเทียบฉลาก"
+                else -> "เติมค่าจาก AI แล้ว • ตรวจและกดบันทึกมื้อได้เลย"
             }
-            val next = n.change("window" to JsonPrimitive(window)).upsert("extraItems", item)
-            Proposal(
-                food + " × " + servings + " • " + calories.ifBlank { "—" } + " kcal ต่อหน่วย",
-                book.editDay(key, day.change("nutrition" to next)),
+    }
+
+    fun processUri(uri: android.net.Uri) {
+        scope.launch {
+            scanning = true
+            scanError = ""
+            scanNotice = ""
+            needsKeyPrompt = false
+            try {
+                val img = withContext(Dispatchers.IO) { decodePicture(ctx, uri) }
+                val jpeg = withContext(Dispatchers.Default) { packJpeg(img) }
+                scannedJpeg = jpeg
+
+                val apiKey = withContext(Dispatchers.IO) { geminiStore.readKey() }
+                val modelName = geminiStore.model()
+
+                if (activeMode == ScanMode.LABEL) {
+                    val aiResult =
+                        if (!apiKey.isNullOrBlank()) {
+                            runCatching {
+                                analyzeFoodWithGemini(apiKey, modelName, jpeg, ScanMode.LABEL)
+                            }.getOrNull()
+                        } else null
+                    val finalResult = aiResult ?: readLabelOffline(ctx, img)
+                    if (finalResult != null) {
+                        applyScan(finalResult, jpeg)
+                    } else {
+                        scanError =
+                            "ยังอ่านตัวเลขจากฉลากไม่ได้ ลองถ่ายใกล้ ๆ ให้ชัดขึ้น หรือใส่ Gemini Key ในโปรไฟล์เพื่ออ่านฉลากที่ยับ/สะท้อนแสง"
+                        needsKeyPrompt = apiKey.isNullOrBlank()
+                    }
+                } else {
+                    if (!apiKey.isNullOrBlank()) {
+                        val res = analyzeFoodWithGemini(apiKey, modelName, jpeg, ScanMode.FOOD)
+                        applyScan(res, jpeg)
+                    } else {
+                        val paired = deviceStore.current()
+                        val hasGatewayFood =
+                            paired != null && prefs["consent-" + Feature.FOOD.name] == paired.url
+                        if (hasGatewayFood) {
+                            val reply =
+                                ask(
+                                    AssistantAdapter { u, q ->
+                                        val payload =
+                                            buildJsonObject {
+                                                q.forEach { (k, v) -> put(k, v) }
+                                                put("external", true)
+                                            }
+                                        post(u, "ask", deviceStore.token(paired!!), payload)
+                                            .text("answer")
+                                    },
+                                    prefs,
+                                    Feature.FOOD,
+                                    "",
+                                    jpeg,
+                                )
+                            val parsed = parseFoodJson(reply, source = "gateway")
+                            if (parsed != null) applyScan(parsed, jpeg)
+                            else scanNotice = reply
+                        } else {
+                            needsKeyPrompt = true
+                            scanError =
+                                "ยังไม่ได้ตั้งค่า Gemini API Key สำหรับวิเคราะห์ภาพอาหาร (ยังใช้โหมดฉลาก 7-11 ออฟไลน์ได้ทันที)"
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GatewayError) {
+                scanError =
+                    when (e.status) {
+                        400, 401, 403 -> "Gemini API Key ไม่ถูกต้องหรือถูกจำกัดสิทธิ์ ลองตรวจในหน้าโปรไฟล์"
+                        429 -> "ใช้งานเกินโควตาชั่วคราว รอสักครู่แล้วลองใหม่ หรือสลับเป็นฉลาก 7-11 ออฟไลน์"
+                        else -> "เชื่อมต่อ Vision AI ไม่ได้ (HTTP ${e.status})"
+                    }
+            } catch (_: Exception) {
+                scanError = "วิเคราะห์ภาพไม่สำเร็จ ลองถ่ายใหม่ในที่สว่างหรือกรอกตัวเลขเองได้ค่ะ"
+            } finally {
+                pendingPhotoFile?.delete()
+                pendingPhotoFile = null
+                scanning = false
+            }
+        }
+    }
+
+    val takePhoto =
+        rememberLauncherForActivityResult(TakePicture()) { ok ->
+            val uri = pendingPhotoUri
+            if (ok && uri != null) processUri(uri)
+            else {
+                pendingPhotoFile?.delete()
+                pendingPhotoFile = null
+            }
+        }
+
+    val pickPhoto =
+        rememberLauncherForActivityResult(OpenDocument()) { uri ->
+            if (uri != null) processUri(uri)
+        }
+
+    val total = remember(n) { totals(n) }
+
+    // Style B Beta Food Hero Card + Daily Macro Telemetry
+    BetaHeroCard(
+        page = "food",
+        slot = slot,
+        badge = "NUTRITION • TELEMETRY",
+        title = "บันทึกมื้ออาหารวันนี้",
+        subtitle =
+            if (total == null) "ถ่ายอาหาร ฉลาก 7-11 หรือเลือกชุดเมนูได้เลย"
+            else "ประมาณจากรายการที่บันทึกวันนี้",
+        actionLabel = "คุยกับเบต้า",
+        onAction = { go("chat") },
+        onPortraitClick = { go("chat") },
+        accentColor = if ((total?.sodium ?: 0) > 2000) t.amber else t.accent,
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TelemetryStat(
+                label = "ENERGY",
+                value = "${total?.kcal ?: 0}",
+                unit = "kcal",
+                modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.width(1.dp).height(34.dp).background(t.border))
+            TelemetryStat(
+                label = "PROTEIN",
+                value = "${total?.protein ?: 0}",
+                unit = "ก.",
+                valueColor = if ((total?.protein ?: 0) >= 60) t.lime else t.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.width(1.dp).height(34.dp).background(t.border))
+            TelemetryStat(
+                label = "SODIUM",
+                value = "${total?.sodium ?: 0}",
+                unit = "มก.",
+                valueColor = if ((total?.sodium ?: 0) > 2000) t.amber else t.ink,
+                modifier = Modifier.weight(1f),
             )
         }
     }
-    for (group in listOf("extraItems", "scannedMeals")) n.rows(group).forEachIndexed { index, meal
-        ->
-        val label =
-            meal
-                .text("name")
-                .ifEmpty { meal.text("label").ifEmpty { meal.text("title") } }
-                .ifBlank { "มื้ออาหาร" }
-        Text(
-            label +
-                " × " +
-                meal.text("qty").ifBlank { "1" } +
-                " • " +
-                meal.text("kcal").ifBlank { "—" } +
-                " kcal ต่อหน่วย"
-        )
-        Link("ลบ $label") {
-            d.proposeEdit { book ->
-                val remaining = n.rows(group).toMutableList().apply { removeAt(index) }
-                Proposal(
-                    "ลบ $label",
-                    book.editDay(key, day.change("nutrition" to n.withRows(group, remaining))),
+
+    // Live Camera + 7-Eleven Label + Gemini Vision Scanner Card
+    FoodScannerCard(
+        mode = activeMode,
+        hasGeminiKey = geminiStore.hasKey(),
+        scanning = scanning,
+        scannedResult = scannedResult,
+        scannedJpeg = scannedJpeg,
+        scanNotice = scanNotice,
+        scanError = scanError,
+        needsKeyPrompt = needsKeyPrompt,
+        onModeChange = { scanMode = it.name },
+        onTakePhoto = {
+            runCatching {
+                val (file, uri) = createCameraUri(ctx)
+                pendingPhotoFile = file
+                pendingPhotoUri = uri
+                takePhoto.launch(uri)
+            }.onFailure {
+                scanError = "เปิดกล้องไม่สำเร็จ ลองเลือกจากคลังภาพแทนค่ะ"
+            }
+        },
+        onPickPhoto = { pickPhoto.launch(arrayOf("image/*")) },
+        onOpenGeminiSettings = { go("profile") },
+        onClearScan = {
+            scannedResult = null
+            scannedJpeg = null
+            scanNotice = ""
+            scanError = ""
+        },
+    )
+
+    // Classic Meal Sets (Noodles + Dinner Sets)
+    MealSets(n) { next ->
+        d.edit(b, "อัปเดตมื้อแล้ว", b.editDay(key, day.change("nutrition" to next)))
+    }
+
+    // Auto-filled Meal Form Card
+    TelemetryCard(
+        accentBorder = if (scannedResult != null) t.lime.copy(alpha = 0.65f) else null,
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(if (scannedResult != null) "ฟอร์มมื้อที่สแกน • ตรวจแก้ก่อนบันทึก" else "เพิ่มมื้ออาหาร")
+        }
+        Entry("ชื่อมื้อหรือรายการอาหาร", food) { food = it }
+        if (food.isNotBlank()) ServiceButton(d, Feature.FOOD, food)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { Entry("พลังงาน (kcal)", calories) { calories = it } }
+            Box(Modifier.weight(1f)) { Entry("โปรตีน (กรัม)", protein) { protein = it } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { Entry("โซเดียม (มก.)", sodium) { sodium = it } }
+            Box(Modifier.weight(1f)) { Entry("จำนวนหน่วย", servings) { servings = it } }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) { Entry("ช่วงเวลากิน", window) { window = it } }
+            Link("เก็บช่วงเวลา") {
+                d.edit(
+                    b,
+                    "บันทึกช่วงเวลาแล้ว",
+                    b.editDay(key, day.change("nutrition" to n.change("window" to JsonPrimitive(window)))),
                 )
+            }
+        }
+        val isFromScan = scannedResult != null
+        Action(if (isFromScan) "บันทึกมื้อที่สแกน" else "บันทึกมื้อ") {
+            val jpegToAttach = scannedJpeg
+            d.proposeEdit("food") { book ->
+                require(food.isNotBlank())
+                fun nutrient(s: String) =
+                    if (s.isBlank()) JsonNull
+                    else JsonPrimitive(s.toDouble().also { require(it in 0.0..100000.0) })
+                val qtyVal = servings.toDouble().also { require(it in 0.01..100.0) }
+                val item = buildJsonObject {
+                    put("id", opId())
+                    put("name", food)
+                    put("qty", qtyVal)
+                    put("kcal", nutrient(calories))
+                    put("protein", nutrient(protein))
+                    put("sodium", nutrient(sodium))
+                    put("time", LocalTime.now().withNano(0).toString())
+                    if (isFromScan) put("source", scannedResult?.source ?: "scan")
+                }
+                val targetGroup = if (isFromScan) "scannedMeals" else "extraItems"
+                val nextNutrition =
+                    n.change("window" to JsonPrimitive(window)).upsert(targetGroup, item)
+                var nextBook = book.editDay(key, day.change("nutrition" to nextNutrition))
+                if (isFromScan && jpegToAttach != null) {
+                    val photoRow = buildJsonObject {
+                        put("id", opId())
+                        put("role", "food")
+                        put("date", key)
+                        put("jpeg", jpegToAttach)
+                    }
+                    nextBook = nextBook.upsert("betaPhotos", photoRow)
+                }
+                Proposal(
+                    food + " × " + servings + " • " + calories.ifBlank { "—" } + " kcal ต่อหน่วย",
+                    nextBook,
+                )
+            }
+            scannedResult = null
+            scannedJpeg = null
+            scanNotice = ""
+        }
+    }
+
+    // Recorded meals list (extraItems + scannedMeals)
+    val allMeals =
+        listOf("scannedMeals", "extraItems").flatMap { group ->
+            n.rows(group).mapIndexed { index, meal -> Triple(group, index, meal) }
+        }
+    if (allMeals.isNotEmpty()) {
+        SectionHeader("รายการมื้อวันนี้ • ${allMeals.size} รายการ")
+        allMeals.forEach { (group, index, meal) ->
+            val label =
+                meal
+                    .text("name")
+                    .ifEmpty { meal.text("label").ifEmpty { meal.text("title") } }
+                    .ifBlank { "มื้ออาหาร" }
+            val qtyStr = meal.text("qty").ifBlank { "1" }
+            val kcalStr = meal.text("kcal").ifBlank { "—" }
+            val proteinStr = meal.text("protein").ifBlank { "—" }
+            val sodiumStr = meal.text("sodium").ifBlank { "—" }
+            TelemetryCard(padding = PaddingValues(14.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(label, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            if (group == "scannedMeals") {
+                                Text(
+                                    "SCAN",
+                                    color = t.onLime,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier =
+                                        Modifier.clip(RoundedCornerShape(5.dp))
+                                            .background(t.lime)
+                                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            "× $qtyStr • $kcalStr kcal • โปรตีน $proteinStr ก. • โซเดียม $sodiumStr มก.",
+                            color = t.muted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Link("ลบ $label") {
+                        d.proposeEdit { book ->
+                            val remaining = n.rows(group).toMutableList().apply { removeAt(index) }
+                            Proposal(
+                                "ลบ $label",
+                                book.editDay(key, day.change("nutrition" to n.withRows(group, remaining))),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Saved meal photo gallery
+    TelemetryCard(padding = PaddingValues(14.dp)) {
+        Gallery(d, b, "food", key)
+    }
+}
+
+@Composable
+internal fun FoodScannerCard(
+    mode: ScanMode,
+    hasGeminiKey: Boolean,
+    scanning: Boolean,
+    scannedResult: ScannedFood?,
+    scannedJpeg: String?,
+    scanNotice: String,
+    scanError: String,
+    needsKeyPrompt: Boolean,
+    onModeChange: (ScanMode) -> Unit,
+    onTakePhoto: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onOpenGeminiSettings: () -> Unit,
+    onClearScan: () -> Unit,
+) {
+    val t = telemetry
+    TelemetryCard(
+        accentBorder =
+            when {
+                scannedResult != null -> t.lime.copy(alpha = 0.7f)
+                scanning -> t.accent
+                else -> null
+            },
+        padding = PaddingValues(14.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LiveBadge(
+                label =
+                    when {
+                        mode == ScanMode.LABEL && !hasGeminiKey -> "7-11 OCR • ออฟไลน์"
+                        hasGeminiKey -> "GEMINI VISION • READY"
+                        else -> "AI FOOD SCANNER"
+                    },
+                active = hasGeminiKey || mode == ScanMode.LABEL,
+                color = if (hasGeminiKey || mode == ScanMode.LABEL) t.lime else t.accent,
+            )
+            if (!hasGeminiKey) {
+                Text(
+                    "ตั้งค่า Key",
+                    color = if (t.dark) Color(0xFFFF8A75) else t.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier =
+                        Modifier.clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenGeminiSettings)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+
+        TelemetrySegmented(
+            labels = ScanMode.entries.map { it.label },
+            selected = mode.label,
+        ) { chosen ->
+            onModeChange(ScanMode.entries.first { it.label == chosen })
+        }
+
+        Text(
+            when (mode) {
+                ScanMode.FOOD ->
+                    "ถ่ายภาพจานอาหารให้ Gemini Vision คำนวณแคลอรี โปรตีน และโซเดียม เติมลงฟอร์มอัตโนมัติ"
+                ScanMode.LABEL ->
+                    if (hasGeminiKey)
+                        "ถ่ายตารางข้อมูลโภชนาการหรือฉลาก 7-11 (ใช้ Gemini Vision และสำรองด้วย OCR ออฟไลน์ในเครื่อง)"
+                    else
+                        "ถ่ายตารางข้อมูลโภชนาการหลังซอง 7-11 อ่านพลังงาน โปรตีน โซเดียม ออฟไลน์ในเครื่องทันที"
+            },
+            color = t.muted,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = onTakePhoto,
+                enabled = !scanning,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(13.dp),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = t.accent,
+                        contentColor = t.onAccent,
+                    ),
+            ) {
+                Text("เปิดกล้องถ่ายสด", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = onPickPhoto,
+                enabled = !scanning,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(1.dp, t.border),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
+            ) {
+                Text("เลือกรูป", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        if (scanning) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
+                    color = t.accent,
+                    trackColor = t.surfaceRaised,
+                )
+                Text(
+                    if (mode == ScanMode.LABEL && !hasGeminiKey) "กำลังอ่านฉลาก 7-11 ในเครื่อง..."
+                    else "กำลังวิเคราะห์ภาพด้วย Gemini Vision...",
+                    color = t.muted,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
+        if (scannedResult != null) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(t.limeSoft)
+                        .border(1.dp, t.lime.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "✓ เติมค่าอัตโนมัติแล้ว • ${scannedResult.name}",
+                        color = t.ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "ล้าง",
+                        color = t.muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable(onClick = onClearScan).padding(4.dp),
+                    )
+                }
+                if (scannedJpeg != null) Photo(scannedJpeg, scannedResult.name)
+                if (scanNotice.isNotBlank()) {
+                    Text(scanNotice, color = t.lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (scannedResult.note.isNotBlank()) {
+                    Text(scannedResult.note, color = t.muted, fontSize = 12.sp)
+                }
+            }
+        } else if (scanError.isNotBlank()) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(t.amberSoft)
+                        .border(1.dp, t.amber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(scanError, color = t.ink, fontSize = 13.sp, lineHeight = 19.sp)
+                if (needsKeyPrompt) {
+                    Button(
+                        onClick = onOpenGeminiSettings,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent),
+                    ) {
+                        Text("ตั้งค่า Gemini API Key ในโปรไฟล์", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs) {
+private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) {
+    val t = telemetry
     val day = b.day(key)
     val w = day.obj("workout")
     val checks = w.obj("checks")
@@ -423,25 +910,8 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs) {
     var speaker by remember { mutableStateOf<TextToSpeech?>(null) }
     var ready by remember { mutableStateOf(false) }
     DisposableEffect(context) { onDispose { speaker?.shutdown() } }
-    Choices(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
-    if (mode == "พัก") {
-        Text("วันนี้พักได้เต็มที่ค่ะ กลับมาเมื่อพร้อมนะคะ")
-        return
-    }
-    Choices(listOf("เบา", "ปานกลาง", "หนัก"), level) { d.setting("level", it) }
-    Text(
-        day.obj("healthNotes").text("general").ifBlank { "เช็กอาการก่อนฝึก พักหากรู้สึกไม่สบายค่ะ" }
-    )
-    PreCheck(d, b, key)
-    val before = day.text("preWorkoutWater") == "true"
-    Link(if (before) "✓ ดื่มน้ำก่อนฝึกแล้ว" else "เช็กน้ำก่อนฝึก") {
-        d.edit(
-            b,
-            "อัปเดตแล้ว",
-            b.editDay(key, day.change("preWorkoutWater" to JsonPrimitive(!before))),
-        )
-    }
-    Link(if (ready) "ปิดเสียงนำ" else "เปิดเสียงนำภาษาไทยจากเครื่อง") {
+
+    fun toggleVoice() {
         if (speaker != null) {
             speaker?.shutdown()
             speaker = null
@@ -463,34 +933,222 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs) {
                     if (!ready) d.status.value = "เครื่องยังไม่มีเสียงไทย"
                 }
     }
+
     val rest = w.number("restUntil")
     val started = remember { rest }
     LaunchedEffect(rest) {
         if (ready && rest > started && rest > System.currentTimeMillis())
             speaker?.speak("พักสักครู่นะคะ", TextToSpeech.QUEUE_FLUSH, null, "rest")
     }
-    Countdown(rest)
+
+    if (mode == "พัก") {
+        BetaHeroCard(
+            page = "workout",
+            slot = slot,
+            badge = "REST MODE",
+            title = "วันนี้พักได้เต็มที่ค่ะ",
+            subtitle = "กลับมาฝึกเมื่อร่างกายพร้อมนะคะ",
+            actionLabel = "คุยกับเบต้า",
+            onAction = { go("chat") },
+            onPortraitClick = { go("chat") },
+            accentColor = t.lime,
+        )
+        TelemetryCard(padding = PaddingValues(14.dp)) {
+            Text(
+                "โหมดโค้ช",
+                color = t.muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+            )
+            TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
+        }
+        return
+    }
+
+    // Active rest countdown card (pinned near top when resting)
+    Countdown(
+        end = rest,
+        onAdd = {
+            val base = maxOf(System.currentTimeMillis(), rest)
+            d.edit(
+                b,
+                "เพิ่มพัก 15 วินาที",
+                b.editDay(key, day.change("workout" to w.change("restUntil" to JsonPrimitive(base + 15000L)))),
+            )
+        },
+        onSkip = {
+            d.edit(
+                b,
+                "พร้อมเริ่มเซตถัดไป",
+                b.editDay(key, day.change("workout" to w.change("restUntil" to JsonPrimitive(0L)))),
+            )
+        },
+    )
+
+    // Compact Coach Mode + Intensity + Collapsible Readiness/Pre-Check Card
+    val symptoms = day.obj("symptoms")
+    val hasSymptom = listOf("migraine", "rib").any { symptoms.text(it) !in listOf("none", "") }
+    val beforeWater = day.text("preWorkoutWater") == "true"
+    var readinessOpen by rememberSaveable { mutableStateOf(hasSymptom) }
+
+    TelemetryCard(
+        accentBorder = if (hasSymptom) t.amber.copy(alpha = 0.6f) else null,
+        padding = PaddingValues(14.dp),
+    ) {
+        TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
+        TelemetrySegmented(listOf("เบา", "ปานกลาง", "หนัก"), level) { d.setting("level", it) }
+
+        // Collapsible readiness summary bar
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(t.surfaceRaised)
+                    .border(1.dp, t.borderSubtle, RoundedCornerShape(10.dp))
+                    .clickable { readinessOpen = !readinessOpen }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "เช็กก่อนฝึก • น้ำ • เสียงนำ",
+                    color = t.ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    buildString {
+                        append(if (hasSymptom) "มีอาการควรระวัง" else "อาการปกติ")
+                        append(" • ")
+                        append(if (beforeWater) "ดื่มน้ำแล้ว" else "ยังไม่เช็กน้ำ")
+                        append(" • ")
+                        append(if (ready) "เสียงนำเปิด" else "เสียงนำปิด")
+                    },
+                    color = if (hasSymptom) t.amber else t.muted,
+                    fontSize = 12.sp,
+                )
+            }
+            Text(if (readinessOpen) "▲" else "▼", color = t.muted, fontSize = 12.sp)
+        }
+
+        AnimatedVisibility(visible = readinessOpen) {
+            Column(
+                modifier = Modifier.padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val note = day.obj("healthNotes").text("general")
+                if (note.isNotBlank()) {
+                    Text(note, color = t.muted, fontSize = 13.sp)
+                }
+                PreCheck(d, b, key)
+                HorizontalDivider(color = t.borderSubtle)
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                d.edit(
+                                    b,
+                                    "อัปเดตแล้ว",
+                                    b.editDay(
+                                        key,
+                                        day.change("preWorkoutWater" to JsonPrimitive(!beforeWater)),
+                                    ),
+                                )
+                            }
+                            .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        if (beforeWater) "✓ ดื่มน้ำก่อนฝึกแล้ว" else "เช็กน้ำก่อนฝึก",
+                        color = t.ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Switch(
+                        checked = beforeWater,
+                        onCheckedChange = {
+                            d.edit(
+                                b,
+                                "อัปเดตแล้ว",
+                                b.editDay(key, day.change("preWorkoutWater" to JsonPrimitive(it))),
+                            )
+                        },
+                        colors =
+                            SwitchDefaults.colors(
+                                checkedThumbColor = t.onLime,
+                                checkedTrackColor = t.lime,
+                            ),
+                    )
+                }
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { toggleVoice() }
+                            .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        if (ready) "ปิดเสียงนำ" else "เปิดเสียงนำภาษาไทยจากเครื่อง",
+                        color = t.ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    Switch(
+                        checked = ready,
+                        onCheckedChange = { toggleVoice() },
+                        colors =
+                            SwitchDefaults.colors(
+                                checkedThumbColor = t.onAccent,
+                                checkedTrackColor = t.accent,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+
     if (mode == "Femboy") {
-        Program(d, b, key, level) { phrase ->
+        Program(d, b, key, level, slot, { go("chat") }) { phrase ->
             if (ready) speaker?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "interval")
         }
         return
     }
-    val moves = listOf("ลุกนั่ง", "ดันกำแพง", "ยืดไหล่")
-    val hints =
+
+    // General Coach mode in matching Telemetry style
+    val generalMoves =
         listOf(
-            "ใช้เก้าอี้มั่นคง วางเท้าราบแล้วค่อย ๆ ลุก",
-            "วางมือระดับอก ค่อย ๆ งอและเหยียดศอก",
-            "คลายไหล่ ยืดแขนข้ามลำตัวเบา ๆ",
+            Move("beta-$mode-0", "ลุกนั่ง", "ใช้เก้าอี้มั่นคง วางเท้าราบแล้วค่อย ๆ ลุก", 60),
+            Move("beta-$mode-1", "ดันกำแพง", "วางมือระดับอก ค่อย ๆ งอและเหยียดศอก", 60),
+            Move("beta-$mode-2", "ยืดไหล่", "คลายไหล่ ยืดแขนข้ามลำตัวเบา ๆ", 60),
         )
-    Tag("ทำเท่าที่ไหว • หยุดเมื่อรู้สึกเจ็บ")
-    moves.forEachIndexed { i, name ->
-        Title(name)
-        Text(hints[i])
-        repeat(listOf("เบา", "ปานกลาง", "หนัก").indexOf(level) + 1) { j ->
-            val id = "beta-$mode-$i-$j"
-            val done = checks.text(id) == "true"
-            Link((if (done) "✓ " else "จบ") + "เซต ${j+1}") {
+    val setCount = listOf("เบา", "ปานกลาง", "หนัก").indexOf(level) + 1
+    BetaHeroCard(
+        page = "workout",
+        slot = slot,
+        badge = "โหมดทั่วไป • $level",
+        title = "ฝึกพื้นฐาน $setCount เซตต่อท่า",
+        subtitle = "ทำเท่าที่ไหว • หยุดเมื่อรู้สึกเจ็บ",
+        actionLabel = "คุยกับเบต้า",
+        onAction = { go("chat") },
+        onPortraitClick = { go("chat") },
+    )
+    SectionHeader("ท่าฝึกพื้นฐาน • $setCount เซตต่อท่า")
+    generalMoves.forEachIndexed { i, move ->
+        val ids = (0 until setCount).map { j -> "beta-$mode-$i-$j" }
+        MoveCard(
+            sectorCode = "0${i + 1}",
+            move = move,
+            setIds = ids,
+            checks = checks,
+            onToggle = { id ->
+                val done = checks.text(id) == "true"
                 val next =
                     w.change(
                         "checks" to checks.change(id to JsonPrimitive(!done)),
@@ -502,8 +1160,8 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs) {
                     if (done) "แก้เซตแล้ว" else "✓ พักหนึ่งนาที",
                     b.editDay(key, day.change("workout" to next)),
                 )
-            }
-        }
+            },
+        )
     }
     Action("คาร์ดิโอ • ${w.number("cardioRounds")} รอบ  ＋") {
         d.edit(
@@ -521,13 +1179,52 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs) {
 }
 
 @Composable
-private fun Countdown(end: Long) {
+private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
+    val t = telemetry
     var seconds by remember(end) { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         do {
             seconds = (end - System.currentTimeMillis() + 999) / 1000
-            delay(500)
+            delay(250)
         } while (seconds > 0)
     }
-    if (seconds > 0) Tag("พักอีก $seconds วินาที")
+    AnimatedVisibility(visible = seconds > 0) {
+        TelemetryCard(accentBorder = t.accent, padding = PaddingValues(14.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                val clamped = seconds.coerceAtLeast(0L)
+                TelemetryStat(
+                    label = "REST TIMER",
+                    value = "${(clamped / 60).toString().padStart(2, '0')}:${(clamped % 60).toString().padStart(2, '0')}",
+                    unit = "วินาที",
+                    valueColor = t.accent,
+                    large = true,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier =
+                            Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(t.surfaceRaised)
+                                .border(1.dp, t.border, RoundedCornerShape(10.dp))
+                                .clickable(onClick = onAdd)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text("+15 วิ", color = t.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        modifier =
+                            Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(t.accent)
+                                .clickable(onClick = onSkip)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text("ข้าม", color = t.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
 }

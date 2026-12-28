@@ -37,7 +37,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 // Decode a sampled bitmap and strip metadata before persist. No URI grant is retained.
-private fun picture(c: Context, uri: Uri): Bitmap {
+internal fun decodePicture(c: Context, uri: Uri): Bitmap {
     fun stream() = checkNotNull(c.contentResolver.openInputStream(uri))
     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     stream().use { BitmapFactory.decodeStream(it, null, opts) }
@@ -54,7 +54,7 @@ private fun picture(c: Context, uri: Uri): Bitmap {
     return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
 }
 
-private fun pack(b: Bitmap): String {
+internal fun packJpeg(b: Bitmap): String {
     val scale = minOf(1f, 640f / maxOf(b.height, b.width))
     val tiny =
         Bitmap.createScaledBitmap(
@@ -77,7 +77,7 @@ class LocalNumbers(private val context: Context) : ReceiptReader {
         @Volatile private var initialized = false
 
         @Synchronized
-        private fun init(context: Context) {
+        internal fun init(context: Context) {
             if (!initialized) {
                 com.google.mlkit.common.MlKit.initialize(context.applicationContext)
                 initialized = true
@@ -117,7 +117,7 @@ fun PhotoPicker(label: String, d: Desk, read: Boolean = false, chosen: (String) 
                     busy = true
                     candidates = emptyList()
                     try {
-                        val img = withContext(Dispatchers.IO) { picture(ctx, uri) }
+                        val img = withContext(Dispatchers.IO) { decodePicture(ctx, uri) }
                         if (read) {
                             thai =
                                 if (includeThai)
@@ -136,7 +136,7 @@ fun PhotoPicker(label: String, d: Desk, read: Boolean = false, chosen: (String) 
                             candidates = (latin + decimalAmounts(thai)).distinct()
                             if (candidates.isEmpty())
                                 d.status.value = "ไม่พบตัวเลขทศนิยม กรอกยอดเองได้ค่ะ"
-                        } else chosen(withContext(Dispatchers.Default) { pack(img) })
+                        } else chosen(withContext(Dispatchers.Default) { packJpeg(img) })
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {

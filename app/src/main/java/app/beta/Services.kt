@@ -86,6 +86,7 @@ fun ServiceSettings(d: Desk, prefs: Prefs) {
             else result = "ไม่ได้เปิด Push เพราะไม่มีสิทธิ์แจ้งเตือน"
         }
     val paired = device
+    GeminiVisionSettings(context)
     Title("AI และ Push")
     Text("AI ในเครื่องตอบคำถามสั้น ๆ ได้โดยไม่ใช้อินเทอร์เน็ต การเตือนในเครื่องทำงานแยกจาก Push")
     if (paired == null) {
@@ -344,4 +345,89 @@ fun PushInbox() {
                 }
             },
         )
+}
+
+@Composable
+fun GeminiVisionSettings(context: android.content.Context) {
+    val t = telemetry
+    val store = remember(context) { GeminiStore(context.applicationContext) }
+    var saved by remember { mutableStateOf(store.hasKey()) }
+    var model by remember { mutableStateOf(store.model()) }
+    var apiKey by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    TelemetryCard(accentBorder = if (saved) t.lime.copy(alpha = 0.55f) else null) {
+        LiveBadge(
+            label = if (saved) "GEMINI VISION • พร้อมใช้" else "GEMINI VISION • ยังไม่ตั้งค่า",
+            active = saved,
+            color = if (saved) t.lime else t.accent,
+        )
+        Title("สแกนอาหารและฉลาก 7-11 (Gemini)")
+        Text(
+            "เก็บคีย์เข้ารหัสด้วย Android Keystore เฉพาะในเครื่อง ไม่รวมในไฟล์สำรองข้อมูล และส่งภาพเฉพาะตอนคุณกดสแกน",
+            color = t.muted,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+        )
+        TelemetrySegmented(
+            labels = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite"),
+            selected = model,
+        ) { chosen ->
+            model = chosen
+            if (saved) {
+                store.readKey()?.let { existing ->
+                    runCatching { store.save(existing, chosen) }
+                        .onSuccess { message = "เปลี่ยนโมเดลเป็น $chosen แล้ว" }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it.take(256) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            label = {
+                Text(
+                    if (saved) "ใส่ Gemini API Key ใหม่เพื่อเปลี่ยน" else "Gemini API Key (Google AI Studio)",
+                    color = t.muted,
+                )
+            },
+            shape = RoundedCornerShape(13.dp),
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = t.accent,
+                    unfocusedBorderColor = t.border,
+                    focusedContainerColor = t.surface,
+                    unfocusedContainerColor = t.surface,
+                    focusedTextColor = t.ink,
+                    unfocusedTextColor = t.ink,
+                    cursorColor = t.accent,
+                ),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Action("บันทึก Gemini Key") {
+                val input = apiKey
+                runCatching { store.save(input, model) }
+                    .onSuccess {
+                        apiKey = ""
+                        saved = true
+                        message = "บันทึกคีย์เข้ารหัสในเครื่องแล้ว พร้อมสแกนอาหารได้เลย"
+                    }
+                    .onFailure {
+                        message = "ตรวจรูปแบบ API Key อีกครั้ง (ความยาวอย่างน้อย 16 ตัวและไม่มีช่องว่าง)"
+                    }
+            }
+        }
+        if (saved) {
+            Link("ลบ Gemini Key ออกจากเครื่อง") {
+                store.clear()
+                saved = false
+                message = "ลบคีย์ออกจากเครื่องแล้ว"
+            }
+        }
+        if (message.isNotEmpty()) {
+            Text(message, color = if (saved) t.lime else t.muted, fontSize = 12.sp)
+        }
+    }
 }

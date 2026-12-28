@@ -50,101 +50,234 @@ fun LazyListScope.today(
     val first = prefs["started"] != "1"
     val agenda = model.next(now)
     val primary = agenda.firstOrNull()
-    item("hello") {
-        val wash = listOf(0xffffe1c1, 0xffffd4b2, 0xffffbd88, 0xffedc2bd, 0xffccb4d9)[slot]
-        if (first) {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Tag("B E T A    /    สมุดนัดส่วนตัว")
-                Spacer(Modifier.height(24.dp))
-                Box(
-                    Modifier.background(
-                        Color(wash).copy(alpha = .38f),
-                        RoundedCornerShape(120.dp, 120.dp, 24.dp, 24.dp),
-                    ),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Avatar("today", slot, 214) { go("chat") }
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "สวัสดีค่ะ เบต้าเอง",
-                    fontSize = 29.sp,
-                    lineHeight = 42.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text("มาจัดวันของเราให้ง่ายขึ้นกันนะคะ", textAlign = TextAlign.Center)
-            }
-        } else if (LocalDensity.current.fontScale >= 1.5f) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Tag("เบต้า")
-                    Link("คุยกับเบต้า") { go("chat") }
-                }
-                Avatar("today", slot, 76) { go("chat") }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(wash).copy(.09f), Color(wash).copy(.38f))
-                        ),
-                        RoundedCornerShape(22.dp),
-                    )
-                    .clip(RoundedCornerShape(22.dp)),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(Modifier.weight(1f).padding(12.dp)) {
-                    Tag(
-                        listOf("อรุณสวัสดิ์", "สวัสดี", "เย็นแล้ว", "พักกันเถอะ", "ราตรีสวัสดิ์")[
-                            slot] + prefs["name"].orEmpty() + "ค่ะ"
-                    )
-                    Title(
-                        if (primary == null) "วันนี้อยากเริ่มจากอะไรดีคะ"
-                        else "มาเตรียมตัวสำหรับนัดถัดไปกันค่ะ"
-                    )
-                    Link("คุยกับเบต้า") { go("chat") }
-                }
-                Avatar("today", slot, 116) { go("chat") }
-            }
-        }
-    }
     if (first) {
-        item("welcome") {
-            Stack {
-                Action("เริ่มด้วยสมุดเปล่า") { d.setting("started", "1") }
-                OutlinedButton({ go("backup") }, wideButton) { Text("นำเข้าจาก Orange Fit") }
-                Text(
-                    "เก็บข้อมูลในเครื่อง • ไม่มีบัญชีออนไลน์",
-                    Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontSize = 14.sp,
-                )
+        item("welcome-hero") {
+            val t = telemetry
+            val shape = RoundedCornerShape(24.dp)
+            Column(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(340.dp)
+                        .clip(shape)
+                        .background(
+                            if (t.dark)
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF1D2230), Color(0xFF12151C), Color(0xFF0E1015))
+                                )
+                            else
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFFFFFFFF), Color(0xFFF3EFEA))
+                                )
+                        )
+                        .border(1.dp, t.border, shape)
+                ) {
+                    Canvas(Modifier.matchParentSize()) {
+                        drawRect(
+                            brush =
+                                Brush.radialGradient(
+                                    listOf(
+                                        t.accent.copy(alpha = if (t.dark) 0.28f else 0.14f),
+                                        Color.Transparent,
+                                    ),
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.42f),
+                                    radius = size.width * 0.65f,
+                                )
+                        )
+                    }
+                    Box(Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) {
+                        LiveBadge("BETA • สมุดนัดส่วนตัว")
+                    }
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Avatar("today", slot, 224) { go("chat") }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(140.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        (if (t.dark) Color(0xFF0E1015) else Color(0xFFF5F3F0))
+                                            .copy(alpha = 0.96f),
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "สวัสดีค่ะ เบต้าเอง",
+                            color = t.ink,
+                            fontSize = 27.sp,
+                            lineHeight = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "มาจัดวันของเราให้ง่ายขึ้นกันนะคะ",
+                            color = t.muted,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Stack {
+                    Action("เริ่มด้วยสมุดเปล่า") { d.setting("started", "1") }
+                    OutlinedButton(
+                        { go("backup") },
+                        wideButton,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, t.border),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
+                    ) {
+                        Text("นำเข้าจาก Orange Fit", fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        "เก็บข้อมูลในเครื่อง • ไม่มีบัญชีออนไลน์",
+                        Modifier.fillMaxWidth(),
+                        color = t.muted,
+                        textAlign = TextAlign.Center,
+                        fontSize = 12.sp,
+                    )
+                }
             }
         }
         return
     }
+
+    item("hello") {
+        val t = telemetry
+        val greeting =
+            listOf("อรุณสวัสดิ์", "สวัสดี", "เย็นแล้ว", "พักกันเถอะ", "ราตรีสวัสดิ์")[slot] +
+                prefs["name"].orEmpty().let { if (it.isNotBlank()) " $it" else "" } +
+                "ค่ะ"
+        val w = day.obj("workout")
+        val progId = routine(now.toLocalDate(), w)
+        val level = prefs["level"] ?: "ปานกลาง"
+        val sets = when (level) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
+        val ids = setIds(progId, sets)
+        val checks = w.obj("checks")
+        val doneChecks = ids.count { checks.text(it) == "true" }
+        val waterText = day.text("waterMl").takeIf { it.isNotBlank() } ?: "0"
+        val stepsText = day.text("steps").takeIf { it.isNotBlank() } ?: "—"
+
+        BetaHeroCard(
+            page = "today",
+            slot = slot,
+            badge = greeting,
+            title =
+                if (primary == null) "วันนี้อยากเริ่มจากอะไรดีคะ"
+                else "เตรียมตัวสำหรับนัดถัดไปกันค่ะ",
+            subtitle = "โปรแกรมวันนี้ • ${programs.getValue(progId)}",
+            actionLabel = "คุยกับเบต้า",
+            onAction = { go("chat") },
+            onPortraitClick = { go("chat") },
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { go("water") }
+                        .padding(vertical = 2.dp)
+                ) {
+                    TelemetryStat(
+                        label = "น้ำดื่ม",
+                        value = waterText,
+                        unit = "มล.",
+                    )
+                }
+                Box(
+                    Modifier.width(1.dp)
+                        .height(38.dp)
+                        .align(Alignment.CenterVertically)
+                        .background(t.border)
+                )
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { go("workout") }
+                        .padding(vertical = 2.dp)
+                ) {
+                    TelemetryStat(
+                        label = programs.getValue(progId),
+                        value = "$doneChecks/${ids.size}",
+                        valueColor = if (doneChecks > 0 && doneChecks == ids.size) t.lime else t.ink,
+                    )
+                }
+                Box(
+                    Modifier.width(1.dp)
+                        .height(38.dp)
+                        .align(Alignment.CenterVertically)
+                        .background(t.border)
+                )
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { go("health") }
+                        .padding(vertical = 2.dp)
+                ) {
+                    TelemetryStat(
+                        label = "ก้าวเดิน",
+                        value = stepsText,
+                    )
+                }
+            }
+        }
+    }
+
     item("focus") {
-        Stack {
-            if (primary == null)
+        val t = telemetry
+        TelemetryCard(accentBorder = if (primary != null && primary.start() <= now) t.accent else null) {
+            if (primary == null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "NEXT SCHEDULE",
+                            color = t.muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                        )
+                        Text(
+                            "ยังไม่มีนัดถัดไปในตอนนี้",
+                            color = t.ink,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 Action("＋  เพิ่มกิจกรรม") {
                     d.setting("viewDate", date)
                     d.addMeeting.value = true
                     go("plan")
                 }
-            else {
-                Tag(
+            } else {
+                LiveBadge(
                     if (primary.start() <= now) "กำลังถึงเวลา"
-                    else "นัดถัดไป  •  " + thaiDate(primary.start().toLocalDate())
+                    else "นัดถัดไป • " + thaiDate(primary.start().toLocalDate()),
+                    active = primary.start() <= now,
                 )
-                Text(
-                    primary.text("startTime"),
-                    fontSize = 40.sp,
-                    lineHeight = 46.sp,
-                    fontWeight = FontWeight.Bold,
+                TelemetryStat(
+                    label = "TIME",
+                    value = primary.text("startTime"),
+                    large = true,
                 )
                 Title(primary.text("title"))
                 Action("เปิดในตาราง") {
@@ -154,45 +287,98 @@ fun LazyListScope.today(
             }
         }
     }
+
     items(agenda.drop(1), key = { "next" + it.text("id") }) {
         Timeline(it) {
             d.setting("viewDate", it.text("date"))
             go("plan")
         }
     }
+
     item("pins") {
-        Stack {
-            HorizontalDivider()
-            Tag("ทางลัดของฉัน")
-            val pins =
-                prefs["pins"]?.split(",")?.filter { it in modules }
-                    ?: listOf("water", "workout", "food")
-            Choices(pins.map { titles.getValue(it) }) { s -> go(pins.first { titles[it] == s }) }
+        val t = telemetry
+        val pins =
+            prefs["pins"]?.split(",")?.filter { it in modules }
+                ?: listOf("water", "workout", "food")
+        TelemetryCard {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "ทางลัดของฉัน",
+                    color = t.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                )
+                Link("จัดทางลัด") { go("profile") }
+            }
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pins.forEach { key ->
+                    Box(
+                        modifier =
+                            Modifier.clip(RoundedCornerShape(11.dp))
+                                .background(t.surfaceRaised)
+                                .border(1.dp, t.border, RoundedCornerShape(11.dp))
+                                .clickable { go(key) }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            titles.getValue(key),
+                            color = t.ink,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
             Text(
-                "น้ำดื่ม  " +
+                "น้ำดื่มวันนี้ • " +
                     (day.text("waterMl").takeIf { it.isNotBlank() }?.plus(" มล.")
-                        ?: "ยังไม่ได้บันทึก")
+                        ?: "ยังไม่ได้บันทึก"),
+                color = t.muted,
+                fontSize = 13.sp,
             )
-            Link("จัดทางลัด") { go("profile") }
         }
     }
 }
 
 @Composable
 fun Timeline(e: Obj, click: () -> Unit) {
+    val t = telemetry
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = click).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(t.surface, shape)
+            .border(1.dp, t.borderSubtle, shape)
+            .clickable(onClick = click)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.widthIn(min = 76.dp)) {
-            Tag(e.text("startTime"))
-            Text(e.text("date").drop(5), fontSize = 13.sp)
+        Column(Modifier.widthIn(min = 72.dp)) {
+            Text(
+                e.text("startTime"),
+                color = t.accent,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+            )
+            Text(e.text("date").drop(5), color = t.muted, fontSize = 12.sp)
         }
-        Box(Modifier.width(3.dp).height(44.dp).background(colors.primary, RoundedCornerShape(3.dp)))
+        Box(Modifier.width(3.dp).height(36.dp).background(t.accent, RoundedCornerShape(3.dp)))
         Text(
             e.text("title"),
-            Modifier.weight(1f).padding(start = 16.dp),
-            fontWeight = FontWeight.Medium,
+            Modifier.weight(1f).padding(start = 14.dp),
+            color = t.ink,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
         )
     }
 }
@@ -265,7 +451,9 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
         Text("กรอกเมื่ออยากให้เบต้าจำไว้ในเครื่อง ลบข้อความเพื่อลืมได้ค่ะ")
         Entry("ชื่อเล่น", name) { name = it }
         Entry("เป้าหมาย", goal) { goal = it }
-        Choices(listOf("ระบบ", "สว่าง", "มืด"), prefs["theme"] ?: "ระบบ") { d.setting("theme", it) }
+        TelemetrySegmented(listOf("มืด", "สว่าง", "ระบบ"), prefs["theme"] ?: "มืด") {
+            d.setting("theme", it)
+        }
         Link("ตู้เสื้อผ้า • ทุกลุค") { go("closet") }
         Tag("ทางลัด • แตะเพื่อปักหรือเอาออก")
         val pins = (prefs["pins"] ?: "water,workout,food").split(",").filter { it in modules }
