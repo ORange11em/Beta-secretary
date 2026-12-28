@@ -28,6 +28,18 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
 import androidx.navigation.compose.*
+import app.beta.ui.components.BetaChipGroup
+import app.beta.ui.components.BetaDialog
+import app.beta.ui.components.BetaPrimaryButton
+import app.beta.ui.components.BetaSkeletonScreen
+import app.beta.ui.components.BetaTextButton
+import app.beta.ui.components.BetaTextField
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaTheme
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
+import app.beta.ui.theme.BetaUiThemePrefs
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -54,7 +66,7 @@ val roots = titles.keys.take(4)
 val modules = titles.keys.drop(7).dropLast(1)
 val colors
     @Composable get() = MaterialTheme.colorScheme
-val wideButton = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+val wideButton = Modifier.fillMaxWidth().heightIn(min = BetaTouchTarget.buttonHeight)
 
 typealias Go = (String) -> Unit
 
@@ -80,82 +92,32 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Title(text: String) =
     Text(
-        text,
+        text = text,
         color = telemetry.ink,
-        fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 28.sp,
+        style = MaterialTheme.typography.titleLarge,
     )
 
 @Composable
 fun Tag(text: String) =
     Text(
-        text,
-        color = telemetry.accent,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.6.sp,
+        text = text,
+        color = BetaThemeTokens.semantic.accentText,
+        style = MaterialTheme.typography.labelSmall,
     )
 
 @Composable
 fun Action(label: String, click: () -> Unit) {
-    val t = telemetry
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by
-        animateFloatAsState(
-            if (pressed) .97f else 1f,
-            spring(dampingRatio = 0.7f, stiffness = 500f),
-            label = "press",
-        )
-    Button(
-        click,
-        modifier = wideButton.scale(scale),
-        interactionSource = source,
-        shape = RoundedCornerShape(14.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = t.accent,
-                contentColor = t.onAccent,
-            ),
-    ) {
-        Text(label, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-    }
+    BetaPrimaryButton(label = label, onClick = click)
 }
 
 @Composable
 fun Link(label: String, click: () -> Unit) {
-    val t = telemetry
-    TextButton(
-        click,
-        modifier = Modifier.heightIn(min = 44.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = if (t.dark) Color(0xFFFF8A75) else t.accent),
-    ) {
-        Text(label, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-    }
+    BetaTextButton(label = label, onClick = click)
 }
 
 @Composable
 fun Entry(label: String, v: String, set: (String) -> Unit) {
-    val t = telemetry
-    OutlinedTextField(
-        v,
-        set,
-        label = { Text(label, color = t.muted) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(13.dp),
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = t.accent,
-                unfocusedBorderColor = t.border,
-                focusedContainerColor = t.surface,
-                unfocusedContainerColor = t.surface,
-                focusedTextColor = t.ink,
-                unfocusedTextColor = t.ink,
-                cursorColor = t.accent,
-            ),
-    )
+    BetaTextField(label = label, value = v, onValueChange = set)
 }
 
 @Composable
@@ -172,45 +134,9 @@ fun draft(d: Desk, key: String, initial: String = ""): MutableState<String> {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Choices(labels: List<String>, selected: String = "", click: (String) -> Unit) {
-    val t = telemetry
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        labels.forEach { s ->
-            val isSelected = selected == s
-            FilterChip(
-                selected = isSelected,
-                onClick = { click(s) },
-                label = {
-                    Text(
-                        s,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                shape = RoundedCornerShape(10.dp),
-                colors =
-                    FilterChipDefaults.filterChipColors(
-                        containerColor = t.surfaceRaised,
-                        labelColor = t.muted,
-                        selectedContainerColor = t.accentSoft,
-                        selectedLabelColor = if (t.dark) Color(0xFFFF9885) else t.accent,
-                    ),
-                border =
-                    FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isSelected,
-                        borderColor = t.border,
-                        selectedBorderColor = t.accent.copy(alpha = 0.7f),
-                    ),
-            )
-        }
-    }
+    BetaChipGroup(labels = labels, selected = selected, onSelect = click)
 }
 
 private val artCache = android.util.LruCache<Int, ImageBitmap>(18)
@@ -241,11 +167,16 @@ private fun Art(id: Int, alt: String?, modifier: Modifier) {
 
 @Composable
 fun Celebrate(page: String, slot: Int, revision: Long) {
+    val reduceMotion = BetaThemeTokens.reduceMotion
     val nod = remember { Animatable(0f) }
-    LaunchedEffect(revision) {
-        nod.snapTo(0f)
-        nod.animateTo(1f, tween(105))
-        nod.animateTo(0f, tween(145))
+    LaunchedEffect(revision, reduceMotion) {
+        if (reduceMotion) {
+            nod.snapTo(0f)
+        } else {
+            nod.snapTo(0f)
+            nod.animateTo(1f, tween(105))
+            nod.animateTo(0f, tween(145))
+        }
     }
     Art(
         chibiIds.getValue("beta_${page}_$slot"),
@@ -266,20 +197,20 @@ fun Avatar(page: String, slot: Int, dp: Int, open: () -> Unit) {
 @Composable
 fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
     val t = telemetry
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(BetaRadius.sm)
     Box(
         modifier =
-            Modifier.size(42.dp)
+            Modifier.size(BetaTouchTarget.iconButton)
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(listOf(t.surfaceRaised, t.surface)),
                     shape,
                 )
                 .border(1.dp, t.border, shape)
-                .clickable(onClick = open),
+                .clickable(onClickLabel = "คุยกับเบต้า", onClick = open),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Avatar(page, slot, 40, open)
+        Avatar(page, slot, 44, open)
     }
 }
 
@@ -287,23 +218,35 @@ fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
 fun Portrait(page: String, slot: Int, size: Int) {
     var show by remember { mutableStateOf(false) }
     Avatar(page, slot, size) { show = true }
-    if (show)
-        AlertDialog(
+    if (show) {
+        val (id, alt) = looks.getValue("beta_${page}_$slot")
+        BetaDialog(
             onDismissRequest = { show = false },
-            text = {
-                val (id, alt) = looks.getValue("beta_${page}_$slot")
-                Art(id, alt, Modifier.fillMaxWidth().aspectRatio(.9f))
-            },
-            confirmButton = { Link("ปิด") { show = false } },
-        )
+            title = alt,
+            confirmLabel = "ปิด",
+            onConfirm = { show = false },
+        ) {
+            Art(id, alt, Modifier.fillMaxWidth().aspectRatio(.9f))
+        }
+    }
 }
 
 @Composable
 fun Beta(d: Desk) {
+    val context = LocalContext.current
+    val dynamicEnabled = BetaUiThemePrefs.isDynamicColorEnabled(context)
     val display by d.display.collectAsStateWithLifecycle()
     val settings by d.screenOptions.collectAsStateWithLifecycle()
-    val prefs = settings ?: return
-    val model = display ?: return
+    val prefs = settings
+    val model = display
+    if (prefs == null || model == null) {
+        BetaTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = dynamicEnabled) {
+            Surface(modifier = Modifier.fillMaxSize(), color = telemetry.bg, contentColor = telemetry.ink) {
+                BetaSkeletonScreen(Modifier.safeDrawingPadding())
+            }
+        }
+        return
+    }
     val snap = model.snapshot
     val dark =
         when (prefs["theme"]) {
@@ -311,36 +254,7 @@ fun Beta(d: Desk) {
             "ระบบ" -> isSystemInDarkTheme()
             else -> true
         }
-    val palette = if (dark) DarkTelemetry else LightTelemetry
-    val scheme =
-        (if (dark) darkColorScheme() else lightColorScheme()).copy(
-            surface = palette.bg,
-            background = palette.bg,
-            onSurface = palette.ink,
-            onBackground = palette.ink,
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            onSurfaceVariant = palette.muted,
-            surfaceContainer = palette.surface,
-            surfaceContainerHigh = palette.surfaceRaised,
-            secondaryContainer = palette.accentSoft,
-            onSecondaryContainer = palette.ink,
-            outline = palette.border,
-            outlineVariant = palette.borderSubtle,
-        )
-    val thai = remember { FontFamily(Font(R.font.thai), Font(R.font.thai_bold, FontWeight.Bold)) }
-    val type = remember { Typography() }
-    CompositionLocalProvider(LocalTelemetry provides palette) {
-        MaterialTheme(
-            colorScheme = scheme,
-            typography =
-                type.copy(
-                    bodyLarge = type.bodyLarge.copy(fontFamily = thai, lineHeight = 25.sp),
-                    bodyMedium = type.bodyMedium.copy(fontFamily = thai, lineHeight = 22.sp),
-                    labelLarge = type.labelLarge.copy(fontFamily = thai, lineHeight = 22.sp),
-                    labelMedium = type.labelMedium.copy(fontFamily = thai, lineHeight = 19.sp),
-                ),
-        ) {
+    BetaTheme(darkTheme = dark, dynamicColor = dynamicEnabled) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "today"
@@ -391,7 +305,6 @@ fun Beta(d: Desk) {
         val status by d.status.collectAsStateWithLifecycle()
         val undo by d.undo.collectAsStateWithLifecycle()
         val busy by d.busy.collectAsStateWithLifecycle()
-        val context = LocalContext.current
         LaunchedEffect(route) {
             delay(380)
             if (route in roots) {
@@ -441,9 +354,9 @@ fun Beta(d: Desk) {
                     if (route != "today" || prefs["started"] == "1")
                         Row(
                             Modifier.fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                         ) {
                             if (route !in roots)
                                 GlassIconButton({ nav.popBackStack() }, "กลับ") {
@@ -459,17 +372,13 @@ fun Beta(d: Desk) {
                                 Text(
                                     titles.getValue(route),
                                     color = t.ink,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp,
-                                    lineHeight = 26.sp,
+                                    style = MaterialTheme.typography.headlineSmall,
                                 )
                                 if (route == "today")
                                     Text(
                                         thaiDate(now.toLocalDate()),
                                         color = t.muted,
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium,
                                     )
                             }
                             if (route != "profile")
@@ -605,33 +514,27 @@ fun Beta(d: Desk) {
         }
         val p by d.pending.collectAsStateWithLifecycle()
         p?.let { change ->
-            AlertDialog(
+            BetaDialog(
                 onDismissRequest = { if (!busy) d.pending.value = null },
-                containerColor = t.surface,
-                titleContentColor = t.ink,
-                textContentColor = t.ink,
-                title = { Title("ตรวจอีกครั้งนะคะ") },
-                text = {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Portrait(route, slot, 76)
-                        Text(change.proposal.summary, color = t.ink)
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        { d.confirm(change) },
-                        enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent),
-                    ) {
-                        Text("ยืนยัน")
-                    }
-                },
-                dismissButton = { Link("กลับไปแก้") { if (!busy) d.pending.value = null } },
-            )
-        }
+                title = "ตรวจอีกครั้งนะคะ",
+                confirmLabel = "ยืนยัน",
+                onConfirm = { d.confirm(change) },
+                confirmEnabled = !busy,
+                dismissLabel = "กลับไปแก้",
+                onDismiss = { if (!busy) d.pending.value = null },
+            ) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    Portrait(route, slot, 76)
+                    Text(
+                        change.proposal.summary,
+                        color = t.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
         }
     }
 }

@@ -57,11 +57,11 @@ fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
         mutableStateOf(if (original?.text("type") == "income") "รายรับ" else "รายจ่าย")
     }
     Choices(listOf("รายจ่าย", "รายรับ"), kind) { kind = it }
-    OutlinedTextField(
-        amount,
-        { amount = it },
-        Modifier.fillMaxWidth(),
-        label = { Text("บาท") },
+    app.beta.ui.components.BetaTextField(
+        label = "บาท",
+        value = amount,
+        onValueChange = { amount = it },
+        singleLine = true,
         keyboardOptions =
             androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal

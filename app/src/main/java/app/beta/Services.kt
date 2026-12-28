@@ -91,13 +91,12 @@ fun ServiceSettings(d: Desk, prefs: Prefs) {
     Text("AI ในเครื่องตอบคำถามสั้น ๆ ได้โดยไม่ใช้อินเทอร์เน็ต การเตือนในเครื่องทำงานแยกจาก Push")
     if (paired == null) {
         Entry("ที่อยู่เซิร์ฟเวอร์ HTTPS", url) { url = it }
-        OutlinedTextField(
-            code,
-            { code = it.take(128) },
-            Modifier.fillMaxWidth(),
+        app.beta.ui.components.BetaTextField(
+            label = "รหัสจับคู่ครั้งเดียว",
+            value = code,
+            onValueChange = { code = it.take(128) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
-            label = { Text("รหัสจับคู่ครั้งเดียว") },
         )
         Text("เชื่อมเฉพาะเซิร์ฟเวอร์ที่ไว้ใจได้ การจับคู่ส่งรหัสอย่างเดียว")
         if (!busy)
@@ -381,29 +380,14 @@ fun GeminiVisionSettings(context: android.content.Context) {
                 }
             }
         }
-        OutlinedTextField(
+        app.beta.ui.components.BetaTextField(
+            label =
+                if (saved) "ใส่ Gemini API Key ใหม่เพื่อเปลี่ยน"
+                else "Gemini API Key (Google AI Studio)",
             value = apiKey,
             onValueChange = { apiKey = it.take(256) },
-            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
-            label = {
-                Text(
-                    if (saved) "ใส่ Gemini API Key ใหม่เพื่อเปลี่ยน" else "Gemini API Key (Google AI Studio)",
-                    color = t.muted,
-                )
-            },
-            shape = RoundedCornerShape(13.dp),
-            colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = t.accent,
-                    unfocusedBorderColor = t.border,
-                    focusedContainerColor = t.surface,
-                    unfocusedContainerColor = t.surface,
-                    focusedTextColor = t.ink,
-                    unfocusedTextColor = t.ink,
-                    cursorColor = t.accent,
-                ),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action("บันทึก Gemini Key") {

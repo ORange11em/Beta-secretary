@@ -33,6 +33,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.beta.ui.components.BetaBannerTone
+import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaIconButton
+import app.beta.ui.components.BetaSegmentedControl
+import app.beta.ui.components.BetaSnackbarBanner
+import app.beta.ui.theme.BetaDarkFallbackPalette
+import app.beta.ui.theme.BetaLightFallbackPalette
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -58,49 +69,11 @@ data class TelemetryPalette(
     val onLime: Color,
 )
 
-val DarkTelemetry =
-    TelemetryPalette(
-        dark = true,
-        bg = Color(0xFF0C0E12),
-        surface = Color(0xFF151820),
-        surfaceRaised = Color(0xFF1D222D),
-        glass = Color(0xD91E232E),
-        border = Color(0xFF2B3140),
-        borderSubtle = Color(0xFF1E232E),
-        ink = Color(0xFFF4F6FA),
-        muted = Color(0xFF939DB0),
-        accent = Color(0xFFFF3B1D),
-        accentSoft = Color(0x2EFF3B1D),
-        lime = Color(0xFFC6FF33),
-        limeSoft = Color(0x26C6FF33),
-        amber = Color(0xFFFFB020),
-        amberSoft = Color(0x29FFB020),
-        onAccent = Color(0xFFFFFFFF),
-        onLime = Color(0xFF0C0E12),
-    )
+val DarkTelemetry: TelemetryPalette get() = BetaDarkFallbackPalette
 
-val LightTelemetry =
-    TelemetryPalette(
-        dark = false,
-        bg = Color(0xFFF3F4F7),
-        surface = Color(0xFFFFFFFF),
-        surfaceRaised = Color(0xFFEAEDF3),
-        glass = Color(0xEBFFFFFF),
-        border = Color(0xFFD5DBE6),
-        borderSubtle = Color(0xFFE5E9F0),
-        ink = Color(0xFF11151E),
-        muted = Color(0xFF596377),
-        accent = Color(0xFFD92B11),
-        accentSoft = Color(0x1FD92B11),
-        lime = Color(0xFF19873C),
-        limeSoft = Color(0x1F19873C),
-        amber = Color(0xFFB86E00),
-        amberSoft = Color(0x22B86E00),
-        onAccent = Color(0xFFFFFFFF),
-        onLime = Color(0xFFFFFFFF),
-    )
+val LightTelemetry: TelemetryPalette get() = BetaLightFallbackPalette
 
-val LocalTelemetry = staticCompositionLocalOf { DarkTelemetry }
+val LocalTelemetry = staticCompositionLocalOf { BetaDarkFallbackPalette }
 
 val telemetry: TelemetryPalette
     @Composable get() = LocalTelemetry.current
@@ -109,24 +82,13 @@ val telemetry: TelemetryPalette
 fun TelemetryCard(
     modifier: Modifier = Modifier,
     accentBorder: Color? = null,
-    padding: PaddingValues = PaddingValues(16.dp),
+    padding: PaddingValues = PaddingValues(BetaSpacing.md),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val t = telemetry
-    val shape = RoundedCornerShape(16.dp)
-    val bgBrush =
-        if (t.dark)
-            Brush.verticalGradient(listOf(t.surfaceRaised.copy(alpha = 0.72f), t.surface))
-        else Brush.verticalGradient(listOf(t.surface, t.surface))
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(bgBrush, shape)
-                .border(1.dp, accentBorder ?: t.border, shape)
-                .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    BetaCard(
+        modifier = modifier,
+        accentBorder = accentBorder,
+        padding = padding,
         content = content,
     )
 }
@@ -138,38 +100,12 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val t = telemetry
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by
-        animateFloatAsState(
-            if (pressed) 0.93f else 1f,
-            spring(dampingRatio = 0.65f, stiffness = 500f),
-            label = "glassPress",
-        )
-    val shape = RoundedCornerShape(11.dp)
-    Box(
-        modifier =
-            modifier
-                .size(42.dp)
-                .scale(scale)
-                .clip(shape)
-                .background(t.glass, shape)
-                .border(1.dp, t.border, shape)
-                .clickable(
-                    interactionSource = source,
-                    indication = null,
-                    onClickLabel = description,
-                    onClick = onClick,
-                )
-                .semantics {
-                    contentDescription = description
-                    role = Role.Button
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides t.ink, content = content)
-    }
+    BetaIconButton(
+        onClick = onClick,
+        contentDescription = description,
+        modifier = modifier,
+        content = content,
+    )
 }
 
 @Composable
@@ -180,29 +116,41 @@ fun LiveBadge(
     modifier: Modifier = Modifier,
 ) {
     val t = telemetry
-    val transition = rememberInfiniteTransition(label = "livePulse")
-    val pulse by
-        transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(900, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse,
-                ),
-            label = "dotAlpha",
-        )
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val pulse =
+        if (!active || reduceMotion) {
+            1f
+        } else {
+            val transition = rememberInfiniteTransition(label = "livePulse")
+            val v by
+                transition.animateFloat(
+                    initialValue = 0.35f,
+                    targetValue = 1f,
+                    animationSpec =
+                        infiniteRepeatable(
+                            animation = tween(900, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                    label = "dotAlpha",
+                )
+            v
+        }
+    val badgeShape = RoundedCornerShape(BetaRadius.sm)
+    val labelColor =
+        if (!active) t.muted
+        else if (color == t.accent) BetaThemeTokens.semantic.accentText
+        else color
     Row(
         modifier =
             modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(badgeShape)
                 .background(if (active) color.copy(alpha = 0.16f) else t.surfaceRaised)
                 .border(
                     1.dp,
                     if (active) color.copy(alpha = 0.42f) else t.border,
-                    RoundedCornerShape(8.dp),
+                    badgeShape,
                 )
-                .padding(horizontal = 9.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -213,11 +161,8 @@ fun LiveBadge(
         )
         Text(
             label,
-            color = if (active) color else t.muted,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.7.sp,
+            color = labelColor,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -234,15 +179,13 @@ fun TelemetryStat(
     large: Boolean = false,
 ) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
     val compact = LocalDensity.current.fontScale >= 1.5f
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             label,
             color = t.muted,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -253,8 +196,12 @@ fun TelemetryStat(
             AnimatedContent(
                 targetState = value,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + slideInVertically { it / 4 }) togetherWith
-                        (fadeOut(tween(140)) + slideOutVertically { -it / 4 })
+                    if (reduceMotion) {
+                        fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+                    } else {
+                        (fadeIn(tween(180)) + slideInVertically { it / 4 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutVertically { -it / 4 })
+                    }
                 },
                 label = "statValue",
             ) { v ->
@@ -270,10 +217,10 @@ fun TelemetryStat(
                         },
                     lineHeight =
                         when {
-                            large && compact -> 30.sp
-                            large -> 38.sp
-                            compact -> 22.sp
-                            else -> 26.sp
+                            large && compact -> 38.sp
+                            large -> 48.sp
+                            compact -> 27.sp
+                            else -> 33.sp
                         },
                     fontWeight = FontWeight.Bold,
                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
@@ -286,9 +233,9 @@ fun TelemetryStat(
                     unit,
                     color = t.muted,
                     fontSize = if (large) 14.sp else 12.sp,
-                    lineHeight = if (large) 20.sp else 17.sp,
+                    lineHeight = if (large) 22.sp else 19.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(bottom = if (large) 4.dp else 2.dp),
+                    modifier = Modifier.padding(bottom = if (large) 6.dp else 4.dp),
                     maxLines = 1,
                 )
             }
@@ -303,59 +250,12 @@ fun TelemetrySegmented(
     modifier: Modifier = Modifier,
     onSelect: (String) -> Unit,
 ) {
-    val t = telemetry
-    val shape = RoundedCornerShape(12.dp)
-    val compact = LocalDensity.current.fontScale >= 1.5f
-    if (compact) {
-        Choices(labels, selected, onSelect)
-        return
-    }
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(t.surfaceRaised, shape)
-                .border(1.dp, t.borderSubtle, shape)
-                .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        labels.forEach { label ->
-            val isSelected = label == selected
-            val bg by
-                animateColorAsState(
-                    if (isSelected) t.accent else Color.Transparent,
-                    tween(180),
-                    label = "segBg",
-                )
-            val fg by
-                animateColorAsState(
-                    if (isSelected) t.onAccent else t.muted,
-                    tween(180),
-                    label = "segFg",
-                )
-            Box(
-                modifier =
-                    Modifier.weight(1f)
-                        .heightIn(min = 38.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(bg)
-                        .clickable { onSelect(label) }
-                        .padding(horizontal = 8.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = fg,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    BetaSegmentedControl(
+        labels = labels,
+        selected = selected,
+        modifier = modifier,
+        onSelect = onSelect,
+    )
 }
 
 @Composable
@@ -372,18 +272,18 @@ fun BetaHeroCard(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val t = telemetry
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(BetaRadius.lg)
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val cardBg =
         if (t.dark)
             Brush.linearGradient(
-                colors = listOf(Color(0xFF1A1E28), Color(0xFF12151C), Color(0xFF191318)),
+                colors = listOf(t.surfaceRaised, t.surface, t.bg),
                 start = Offset(0f, 0f),
                 end = Offset(900f, 600f),
             )
         else
             Brush.linearGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFF6F2EE)),
+                colors = listOf(t.surface, t.surfaceRaised.copy(alpha = 0.7f)),
                 start = Offset(0f, 0f),
                 end = Offset(900f, 600f),
             )
@@ -394,8 +294,7 @@ fun BetaHeroCard(
                 .background(cardBg, shape)
                 .border(1.dp, t.border, shape)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (largeFont) 140.dp else 172.dp)) {
-            // Subtle racing telemetry radial glow behind Beta's portrait
+        Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (largeFont) 148.dp else 180.dp)) {
             Canvas(Modifier.matchParentSize()) {
                 drawRect(
                     brush =
@@ -409,7 +308,6 @@ fun BetaHeroCard(
                             radius = size.width * 0.55f,
                         )
                 )
-                // Crisp subtle telemetry grid line
                 drawLine(
                     color = t.border.copy(alpha = 0.45f),
                     start = Offset(16.dp.toPx(), size.height - 1.dp.toPx()),
@@ -418,7 +316,6 @@ fun BetaHeroCard(
                 )
             }
 
-            // Beta portrait blended smoothly on the right (Style B)
             Box(
                 modifier =
                     Modifier.align(Alignment.BottomEnd)
@@ -428,7 +325,6 @@ fun BetaHeroCard(
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 Avatar(page, slot, if (largeFont) 92 else 142, onPortraitClick)
-                // Bottom gradient vignette blending Beta into the card surface like a driver card
                 Box(
                     Modifier.fillMaxWidth()
                         .height(48.dp)
@@ -437,58 +333,64 @@ fun BetaHeroCard(
                             Brush.verticalGradient(
                                 listOf(
                                     Color.Transparent,
-                                    (if (t.dark) Color(0xFF14171F) else Color(0xFFF8F5F2))
-                                        .copy(alpha = 0.88f),
+                                    t.surface.copy(alpha = 0.88f),
                                 )
                             )
                         )
                 )
             }
 
-            // Left content column
             Column(
                 modifier =
                     Modifier.fillMaxWidth(if (largeFont) 0.72f else 0.63f)
                         .align(Alignment.CenterStart)
-                        .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(
+                            start = BetaSpacing.md,
+                            top = BetaSpacing.md,
+                            bottom = BetaSpacing.md,
+                            end = BetaSpacing.xs,
+                        ),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
             ) {
                 LiveBadge(badge, active = true, color = accentColor)
                 Text(
                     title,
                     color = t.ink,
-                    fontSize = if (largeFont) 18.sp else 21.sp,
-                    lineHeight = if (largeFont) 25.sp else 29.sp,
-                    fontWeight = FontWeight.Bold,
+                    style =
+                        if (largeFont) MaterialTheme.typography.titleMedium
+                        else MaterialTheme.typography.headlineSmall,
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         subtitle,
                         color = t.muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 if (actionLabel != null && onAction != null) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(BetaSpacing.xxs))
+                    val pillShape = RoundedCornerShape(BetaRadius.sm)
                     Row(
                         modifier =
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            Modifier.heightIn(min = BetaTouchTarget.min)
+                                .clip(pillShape)
                                 .background(t.glass)
-                                .border(1.dp, t.border, RoundedCornerShape(10.dp))
+                                .border(1.dp, t.border, pillShape)
                                 .clickable(onClick = onAction)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
                             actionLabel,
                             color = t.ink,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelMedium,
                         )
-                        Text("→", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "→",
+                            color = BetaThemeTokens.semantic.accentText,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
                     }
                 }
             }
@@ -497,9 +399,9 @@ fun BetaHeroCard(
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .background(if (t.dark) Color(0xFF11141B) else t.surfaceRaised.copy(alpha = 0.55f))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .background(if (t.dark) t.bg.copy(alpha = 0.65f) else t.surfaceRaised.copy(alpha = 0.55f))
+                        .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                 content = footer,
             )
         }
@@ -517,65 +419,30 @@ fun TelemetryStatusBanner(
     onDismiss: () -> Unit,
     closeIcon: ImageVector,
 ) {
-    val t = telemetry
-    AnimatedVisibility(
-        visible = status.isNotEmpty(),
-        enter = slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(180)),
-        exit = slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(140)),
-    ) {
-        val shape = RoundedCornerShape(14.dp)
-        Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(shape)
-                    .background(t.surfaceRaised, shape)
-                    .border(1.dp, t.accent.copy(alpha = 0.55f), shape)
-                    .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                Modifier.width(3.dp)
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(t.accent)
-            )
-            if (canUndo && LocalDensity.current.fontScale < 1.5f) {
-                Celebrate(page, slot, revision)
-            }
-            Text(
-                status,
-                color = t.ink,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (canUndo) {
-                Box(
-                    modifier =
-                        Modifier.clip(RoundedCornerShape(9.dp))
-                            .background(t.accentSoft)
-                            .border(1.dp, t.accent.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
-                            .clickable(onClick = onUndo)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        "ย้อนกลับ",
-                        color = if (t.dark) Color(0xFFFF8A75) else t.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
-                Icon(closeIcon, "ปิด", tint = t.muted, modifier = Modifier.size(18.dp))
-            }
+    val tone =
+        when {
+            canUndo -> BetaBannerTone.Success
+            status.contains("ไม่ได้") ||
+                status.contains("ไม่สำเร็จ") ||
+                status.contains("ไม่ถูกต้อง") ||
+                status.contains("ไม่พบ") ||
+                status.contains("ตรวจ") ||
+                status.contains("เกินโควตา") ||
+                status.contains("หมดอายุ") ||
+                status.contains("ไม่มี") -> BetaBannerTone.Error
+            else -> BetaBannerTone.Info
         }
-    }
+    BetaSnackbarBanner(
+        message = status,
+        canUndo = canUndo,
+        page = page,
+        slot = slot,
+        revision = revision,
+        onUndo = onUndo,
+        onDismiss = onDismiss,
+        tone = tone,
+        closeIcon = closeIcon,
+    )
 }
 
 @Composable
@@ -586,6 +453,7 @@ fun WorkoutCircuitTrack(
     modifier: Modifier = Modifier,
 ) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
     val doneCount = completed.count { it }
     val targetFraction =
         when {
@@ -597,26 +465,37 @@ fun WorkoutCircuitTrack(
     val animatedProgress by
         animateFloatAsState(
             targetValue = targetFraction,
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = 220f),
+            animationSpec =
+                if (reduceMotion) tween(100)
+                else spring(dampingRatio = 0.8f, stiffness = 220f),
             label = "trackProgress",
         )
-    val pulseTransition = rememberInfiniteTransition(label = "nodePulse")
-    val haloScale by
-        pulseTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.9f,
-            animationSpec =
-                infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
-            label = "haloScale",
-        )
-    val haloAlpha by
-        pulseTransition.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 0f,
-            animationSpec =
-                infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
-            label = "haloAlpha",
-        )
+    val haloScale: Float
+    val haloAlpha: Float
+    if (reduceMotion) {
+        haloScale = 1.25f
+        haloAlpha = 0.25f
+    } else {
+        val pulseTransition = rememberInfiniteTransition(label = "nodePulse")
+        val s by
+            pulseTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.9f,
+                animationSpec =
+                    infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                label = "haloScale",
+            )
+        val a by
+            pulseTransition.animateFloat(
+                initialValue = 0.55f,
+                targetValue = 0f,
+                animationSpec =
+                    infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                label = "haloAlpha",
+            )
+        haloScale = s
+        haloAlpha = a
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(

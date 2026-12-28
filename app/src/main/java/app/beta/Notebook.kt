@@ -507,11 +507,10 @@ fun BackupScreen(d: Desk, b: Obj, go: Go) {
         Text(
             "ไฟล์ JSON อ่านได้โดยทุกคนที่มีไฟล์ ใส่รหัสผ่านอย่างน้อย 10 ตัวเพื่อเข้ารหัส หรือเว้นว่างเพื่อใช้ JSON"
         )
-        OutlinedTextField(
-            password,
-            { password = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("รหัสผ่านไฟล์") },
+        app.beta.ui.components.BetaTextField(
+            label = "รหัสผ่านไฟล์",
+            value = password,
+            onValueChange = { password = it },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
         )
