@@ -223,7 +223,12 @@ async def generate(feature, text, jpeg):
     if not url.startswith("https://") or not key or not model:
         raise HTTPException(503)
     instruction = {
-        "FOOD": "Estimate foods and portions, explain uncertainty. Never diagnose.",
+        "FOOD": (
+            'Return JSON {"name": string, "kcal": number, "protein": number, '
+            '"sodium": number, "servings": number, "note": string} for food or Thai 7-Eleven labels. Never diagnose.'
+            if jpeg
+            else "Estimate foods and portions, explain uncertainty. Never diagnose."
+        ),
         "CHAT": "Provide short, helpful planning suggestions. Never claim you changed any records.",
         "REVIEW": "Summarize only supplied weekly aggregates without diagnosis.",
     }[feature]

@@ -79,48 +79,82 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Title(text: String) =
-    Text(text, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 30.sp)
+    Text(
+        text,
+        color = telemetry.ink,
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 28.sp,
+    )
 
 @Composable
 fun Tag(text: String) =
     Text(
         text,
-        color = colors.primary,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold,
+        color = telemetry.accent,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
     )
 
 @Composable
 fun Action(label: String, click: () -> Unit) {
+    val t = telemetry
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .97f else 1f, tween(100), label = "press")
+    val scale by
+        animateFloatAsState(
+            if (pressed) .97f else 1f,
+            spring(dampingRatio = 0.7f, stiffness = 500f),
+            label = "press",
+        )
     Button(
         click,
-        modifier = wideButton,
+        modifier = wideButton.scale(scale),
         interactionSource = source,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = t.accent,
+                contentColor = t.onAccent,
+            ),
     ) {
-        Text(label, Modifier.scale(scale), fontSize = 16.sp, lineHeight = 24.sp)
+        Text(label, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 fun Link(label: String, click: () -> Unit) {
-    TextButton(click, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(label, fontSize = 15.sp, lineHeight = 22.sp)
+    val t = telemetry
+    TextButton(
+        click,
+        modifier = Modifier.heightIn(min = 44.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = if (t.dark) Color(0xFFFF8A75) else t.accent),
+    ) {
+        Text(label, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 fun Entry(label: String, v: String, set: (String) -> Unit) {
+    val t = telemetry
     OutlinedTextField(
         v,
         set,
-        label = { Text(label) },
+        label = { Text(label, color = t.muted) },
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(13.dp),
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = t.accent,
+                unfocusedBorderColor = t.border,
+                focusedContainerColor = t.surface,
+                unfocusedContainerColor = t.surface,
+                focusedTextColor = t.ink,
+                unfocusedTextColor = t.ink,
+                cursorColor = t.accent,
+            ),
     )
 }
 
@@ -141,18 +175,51 @@ fun draft(d: Desk, key: String, initial: String = ""): MutableState<String> {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Choices(labels: List<String>, selected: String = "", click: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val t = telemetry
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         labels.forEach { s ->
+            val isSelected = selected == s
             FilterChip(
-                selected == s,
-                { click(s) },
-                { Text(s, fontSize = 14.sp, lineHeight = 21.sp) },
+                selected = isSelected,
+                onClick = { click(s) },
+                label = {
+                    Text(
+                        s,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                },
+                shape = RoundedCornerShape(10.dp),
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = t.surfaceRaised,
+                        labelColor = t.muted,
+                        selectedContainerColor = t.accentSoft,
+                        selectedLabelColor = if (t.dark) Color(0xFFFF9885) else t.accent,
+                    ),
+                border =
+                    FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = t.border,
+                        selectedBorderColor = t.accent.copy(alpha = 0.7f),
+                    ),
             )
         }
     }
 }
 
-private val artCache = android.util.LruCache<Int, ImageBitmap>(14)
+private val artCache = android.util.LruCache<Int, ImageBitmap>(18)
+
+internal fun preloadArt(resources: android.content.res.Resources, id: Int) {
+    if (artCache.get(id) == null) {
+        BitmapFactory.decodeResource(resources, id)?.asImageBitmap()?.let { artCache.put(id, it) }
+    }
+}
 
 @Composable
 private fun Art(id: Int, alt: String?, modifier: Modifier) {
@@ -183,7 +250,7 @@ fun Celebrate(page: String, slot: Int, revision: Long) {
     Art(
         chibiIds.getValue("beta_${page}_$slot"),
         null,
-        Modifier.size(40.dp).graphicsLayer {
+        Modifier.size(38.dp).graphicsLayer {
             rotationZ = -6f * nod.value
             translationY = 3.dp.toPx() * nod.value
         },
@@ -194,6 +261,26 @@ fun Celebrate(page: String, slot: Int, revision: Long) {
 fun Avatar(page: String, slot: Int, dp: Int, open: () -> Unit) {
     val (id, alt) = looks.getValue("beta_${page}_$slot")
     Art(id, "$alt • คุยกับเบต้า", Modifier.width(dp.dp).aspectRatio(.9f).clickable(onClick = open))
+}
+
+@Composable
+fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
+    val t = telemetry
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier =
+            Modifier.size(42.dp)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(listOf(t.surfaceRaised, t.surface)),
+                    shape,
+                )
+                .border(1.dp, t.border, shape)
+                .clickable(onClick = open),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Avatar(page, slot, 40, open)
+    }
 }
 
 @Composable
@@ -220,38 +307,40 @@ fun Beta(d: Desk) {
     val snap = model.snapshot
     val dark =
         when (prefs["theme"]) {
-            "มืด" -> true
             "สว่าง" -> false
-            else -> isSystemInDarkTheme()
+            "ระบบ" -> isSystemInDarkTheme()
+            else -> true
         }
-    val paper = if (dark) Color(0xff271F2D) else Color(0xffFFF9F4)
-    val ink = if (dark) Color(0xffFFF9F4) else Color(0xff392F42)
-    val accent = if (dark) Color(0xffFFB595) else Color(0xff963715)
+    val palette = if (dark) DarkTelemetry else LightTelemetry
     val scheme =
         (if (dark) darkColorScheme() else lightColorScheme()).copy(
-            surface = paper,
-            background = paper,
-            onSurface = ink,
-            onBackground = ink,
-            primary = accent,
-            onPrimary = if (dark) Color(0xff482110) else paper,
-            onSurfaceVariant = ink,
-            surfaceContainer = paper,
-            secondaryContainer = if (dark) Color(0xff5b362e) else Color(0xffffdbc5),
-            onSecondaryContainer = ink,
+            surface = palette.bg,
+            background = palette.bg,
+            onSurface = palette.ink,
+            onBackground = palette.ink,
+            primary = palette.accent,
+            onPrimary = palette.onAccent,
+            onSurfaceVariant = palette.muted,
+            surfaceContainer = palette.surface,
+            surfaceContainerHigh = palette.surfaceRaised,
+            secondaryContainer = palette.accentSoft,
+            onSecondaryContainer = palette.ink,
+            outline = palette.border,
+            outlineVariant = palette.borderSubtle,
         )
     val thai = remember { FontFamily(Font(R.font.thai), Font(R.font.thai_bold, FontWeight.Bold)) }
     val type = remember { Typography() }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography =
-            type.copy(
-                bodyLarge = type.bodyLarge.copy(fontFamily = thai, lineHeight = 26.sp),
-                bodyMedium = type.bodyMedium.copy(fontFamily = thai, lineHeight = 23.sp),
-                labelLarge = type.labelLarge.copy(fontFamily = thai, lineHeight = 23.sp),
-                labelMedium = type.labelMedium.copy(fontFamily = thai, lineHeight = 20.sp),
-            ),
-    ) {
+    CompositionLocalProvider(LocalTelemetry provides palette) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography =
+                type.copy(
+                    bodyLarge = type.bodyLarge.copy(fontFamily = thai, lineHeight = 25.sp),
+                    bodyMedium = type.bodyMedium.copy(fontFamily = thai, lineHeight = 22.sp),
+                    labelLarge = type.labelLarge.copy(fontFamily = thai, lineHeight = 22.sp),
+                    labelMedium = type.labelMedium.copy(fontFamily = thai, lineHeight = 19.sp),
+                ),
+        ) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "today"
@@ -298,13 +387,6 @@ fun Beta(d: Desk) {
                 in modules -> "care"
                 else -> route
             }
-        val icons =
-            listOf(
-                Icons.Outlined.Home,
-                Icons.Outlined.DateRange,
-                Icons.Outlined.FavoriteBorder,
-                Icons.Outlined.ShoppingCart,
-            )
         val showNav = prefs["started"] == "1" && (route in roots || route in modules)
         val status by d.status.collectAsStateWithLifecycle()
         val undo by d.undo.collectAsStateWithLifecycle()
@@ -327,18 +409,30 @@ fun Beta(d: Desk) {
                 }
             }
         }
-        Surface(modifier = Modifier.fillMaxSize()) {
+        val t = telemetry
+        Surface(modifier = Modifier.fillMaxSize(), color = t.bg, contentColor = t.ink) {
             val navLabels =
                 if (LocalDensity.current.fontScale >= 1.5f) listOf("วันนี้", "แผน", "ดูแล", "เงิน")
                 else roots.map { titles.getValue(it) }
             Row(Modifier.safeDrawingPadding().imePadding()) {
                 if (wide && showNav)
-                    NavigationRail(windowInsets = WindowInsets(0)) {
+                    NavigationRail(
+                        windowInsets = WindowInsets(0),
+                        containerColor = t.surface,
+                        contentColor = t.ink,
+                    ) {
                         roots.forEachIndexed { i, key ->
+                            val isSelected = active == key
                             NavigationRailItem(
-                                active == key,
+                                isSelected,
                                 { go(key) },
-                                { Icon(icons[i], null) },
+                                {
+                                    NavVectorIcon(
+                                        key,
+                                        if (isSelected) t.accent else t.muted,
+                                        Modifier.size(22.dp),
+                                    )
+                                },
                                 label = { Text(titles.getValue(key)) },
                             )
                         }
@@ -346,49 +440,63 @@ fun Beta(d: Desk) {
                 Column(Modifier.weight(1f)) {
                     if (route != "today" || prefs["started"] == "1")
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (route !in roots)
-                                IconButton({ nav.popBackStack() }) {
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "กลับ")
+                                GlassIconButton({ nav.popBackStack() }, "กลับ") {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.ArrowBack,
+                                        null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
-                            if (route == "chat") Portrait(route, slot, 48)
-                            else if (route != "today") Avatar(route, slot, 48) { go("chat") }
-                            Text(
-                                titles.getValue(route),
-                                Modifier.weight(1f).padding(start = 8.dp),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp,
-                                lineHeight = 33.sp,
-                            )
-                            if (route == "today") Tag(thaiDate(now.toLocalDate()))
-                            if (route != "profile")
-                                IconButton({ go("profile") }) {
-                                    Icon(Icons.Outlined.Settings, "โปรไฟล์")
-                                }
-                        }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (status.isNotEmpty())
-                        Row(
-                            Modifier.background(colors.secondaryContainer)
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (undo == snap.revision && LocalDensity.current.fontScale < 1.5f)
-                                Celebrate(route, slot, snap.revision)
-                            Text(
-                                status,
-                                Modifier.weight(1f).semantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                },
-                                maxLines = 4,
-                            )
-                            if (undo == snap.revision) Link("ย้อนกลับ") { d.revert(snap.revision) }
-                            IconButton({ d.status.value = "" }) {
-                                Icon(Icons.Outlined.Close, "ปิด")
+                            if (route !in setOf("today", "workout", "food", "chat"))
+                                TopBarAvatar(route, slot) { go("chat") }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    titles.getValue(route),
+                                    color = t.ink,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    lineHeight = 26.sp,
+                                )
+                                if (route == "today")
+                                    Text(
+                                        thaiDate(now.toLocalDate()),
+                                        color = t.muted,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                             }
+                            if (route != "profile")
+                                GlassIconButton({ go("profile") }, "โปรไฟล์") {
+                                    Icon(
+                                        Icons.Outlined.Settings,
+                                        null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                         }
+                    if (busy)
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth().height(2.dp),
+                            color = t.accent,
+                            trackColor = t.surfaceRaised,
+                        )
+                    TelemetryStatusBanner(
+                        status = status,
+                        canUndo = undo == snap.revision,
+                        page = route,
+                        slot = slot,
+                        revision = snap.revision,
+                        onUndo = { d.revert(snap.revision) },
+                        onDismiss = { d.status.value = "" },
+                        closeIcon = Icons.Outlined.Close,
+                    )
                     val currentModel = rememberUpdatedState(model)
                     val currentPrefs = rememberUpdatedState(prefs)
                     val currentTime = rememberUpdatedState(now)
@@ -406,8 +514,10 @@ fun Beta(d: Desk) {
                                 val model = currentModel.value
                                 val prefs = currentPrefs.value
                                 val now = currentTime.value
-                                val slot =
-                                    if (page == "today" || page == "chat") currentSlot.value else 0
+                                val pageSlot =
+                                    if (page in setOf("today", "chat", "workout", "food"))
+                                        currentSlot.value
+                                    else 0
                                 val go: Go = remember { { target -> navigate.value(target) } }
                                 val list = rememberLazyListState()
                                 if (BuildConfig.BUILD_TYPE == "benchmark")
@@ -446,12 +556,12 @@ fun Beta(d: Desk) {
                                     list,
                                     contentPadding =
                                         if (page == "plan")
-                                            PaddingValues(12.dp, 10.dp, 12.dp, 28.dp)
-                                        else PaddingValues(20.dp, 10.dp, 20.dp, 28.dp),
+                                            PaddingValues(12.dp, 8.dp, 12.dp, 28.dp)
+                                        else PaddingValues(16.dp, 8.dp, 16.dp, 28.dp),
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     when (page) {
-                                        "today" -> today(d, b, prefs, now, slot, go, model)
+                                        "today" -> today(d, b, prefs, now, pageSlot, go, model)
                                         "plan" -> planner(d, b, now, planDate, model)
                                         "finance" ->
                                             finance(d, b, now, moneyPrefs, model, filter, balance)
@@ -467,7 +577,7 @@ fun Beta(d: Desk) {
                                                     now,
                                                     nav.previousBackStackEntry?.destination?.route
                                                         ?: "today",
-                                                    slot,
+                                                    pageSlot,
                                                     model,
                                                 )
                                             }
@@ -482,25 +592,14 @@ fun Beta(d: Desk) {
                                                     repeat(5) { Portrait(key, it, 92) }
                                                 }
                                             }
-                                        else -> module(page, d, b, prefs, now, go)
+                                        else -> module(page, d, b, prefs, now, go, pageSlot)
                                     }
                                 }
                             }
                         }
                     }
                     if (showNav && !wide)
-                        NavigationBar(windowInsets = WindowInsets(0)) {
-                            roots.forEachIndexed { i, key ->
-                                NavigationBarItem(
-                                    active == key,
-                                    { go(key) },
-                                    { Icon(icons[i], null) },
-                                    label = {
-                                        Text(navLabels[i], fontSize = 12.sp, lineHeight = 17.sp)
-                                    },
-                                )
-                            }
-                        }
+                        TelemetryBottomBar(roots, active, navLabels, go)
                 }
             }
         }
@@ -508,18 +607,31 @@ fun Beta(d: Desk) {
         p?.let { change ->
             AlertDialog(
                 onDismissRequest = { if (!busy) d.pending.value = null },
+                containerColor = t.surface,
+                titleContentColor = t.ink,
+                textContentColor = t.ink,
                 title = { Title("ตรวจอีกครั้งนะคะ") },
                 text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Portrait(route, slot, 76)
-                        Text(change.proposal.summary)
+                        Text(change.proposal.summary, color = t.ink)
                     }
                 },
                 confirmButton = {
-                    Button({ d.confirm(change) }, enabled = !busy) { Text("ยืนยัน") }
+                    Button(
+                        { d.confirm(change) },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent),
+                    ) {
+                        Text("ยืนยัน")
+                    }
                 },
                 dismissButton = { Link("กลับไปแก้") { if (!busy) d.pending.value = null } },
             )
+        }
         }
     }
 }
