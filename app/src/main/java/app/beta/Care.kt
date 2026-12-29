@@ -378,76 +378,162 @@ fun LazyListScope.module(
                     }
                 }
                 "sleep" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
                     val sleep = day.obj("sleep")
                     val active = b.obj("activeSleepSession")
+                    val startedAt = active.number("startedAt")
+                    val isSleeping = startedAt > 0L
                     var bed by rememberSaveable(key) { mutableStateOf(sleep.text("bedTime")) }
                     var wake by rememberSaveable(key) { mutableStateOf(sleep.text("wakeTime")) }
                     var quality by rememberSaveable(key) { mutableStateOf(sleep.text("quality")) }
-                    if (active.number("startedAt") > 0)
-                        Action("ตื่นแล้ว") {
-                            val started =
-                                Instant.ofEpochMilli(active.number("startedAt"))
-                                    .atZone(ZoneId.systemDefault())
-                            val date = started.toLocalDate().toString()
-                            val stored = b.day(date)
-                            val end = ZonedDateTime.now()
-                            val update =
-                                stored
-                                    .obj("sleep")
-                                    .change(
-                                        "bedTime" to
-                                            JsonPrimitive(
-                                                started.toLocalTime().withNano(0).toString()
-                                            ),
-                                        "wakeTime" to
-                                            JsonPrimitive(end.toLocalTime().withNano(0).toString()),
-                                        "durationMins" to
-                                            JsonPrimitive(
-                                                Duration.between(started, end).toMinutes()
-                                            ),
-                                    )
-                            d.edit(
-                                b,
-                                "บันทึกคืน $date แล้ว",
-                                b.change("activeSleepSession" to JsonNull)
-                                    .editDay(date, stored.change("sleep" to update)),
-                            )
+
+                    var elapsedMins by remember(startedAt) { mutableLongStateOf(0L) }
+                    LaunchedEffect(startedAt) {
+                        while (startedAt > 0L) {
+                            elapsedMins = ((System.currentTimeMillis() - startedAt) / 60_000L).coerceAtLeast(0L)
+                            delay(15_000L)
                         }
-                    else
-                        Action("เริ่มนอน") {
-                            d.edit(
-                                b,
-                                "เริ่มจับเวลาแล้ว",
-                                b.change(
-                                    "activeSleepSession" to
-                                        buildJsonObject {
-                                            put("startedAt", System.currentTimeMillis())
-                                            put("active", true)
-                                            put("dateKey", key)
-                                            put("bedTime", now.toLocalTime().toString())
-                                        }
-                                ),
-                            )
-                        }
-                    Entry("เข้านอน HH:mm", bed) { bed = it }
-                    Entry("ตื่น HH:mm", wake) { wake = it }
-                    Entry("คุณภาพการนอน", quality) { quality = it }
-                    Action("บันทึกช่วงนอน") {
-                        val mins = runCatching { duration(bed, wake) }.getOrNull()
-                        if (mins == null) d.status.value = "ตรวจเวลาอีกครั้ง"
-                        else
-                            save(
-                                "นอน $mins นาที",
-                                "sleep" to
-                                    sleep.change(
-                                        "bedTime" to JsonPrimitive(bed),
-                                        "wakeTime" to JsonPrimitive(wake),
-                                        "durationMins" to JsonPrimitive(mins),
-                                        "quality" to JsonPrimitive(quality),
-                                    ),
-                            )
                     }
-                    Link("ตั้งปลุก") { go("plan") }
+
+                    BetaCard(
+                        modifier = Modifier.betaStaggeredItem(0, "sleep-session"),
+                        accentBorder = if (isSleeping) t.accent.copy(alpha = 0.6f) else null,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                                LiveBadge(
+                                    label = if (isSleeping) "SLEEPING • กำลังจับเวลา" else "SLEEP TRACKER",
+                                    active = isSleeping,
+                                    color = if (isSleeping) t.accent else sem.success,
+                                )
+                                if (isSleeping) {
+                                    TelemetryStat(
+                                        label = "ระยะเวลาที่นอนไปแล้ว",
+                                        value = "${elapsedMins / 60} ชม. ${elapsedMins % 60} น.",
+                                        large = true,
+                                    )
+                                    val bedStart = active.text("bedTime").take(5)
+                                    if (bedStart.isNotBlank()) {
+                                        Text(
+                                            "เริ่มนอนเวลา $bedStart",
+                                            color = t.muted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                } else {
+                                    val savedMins = sleep.number("durationMins")
+                                    TelemetryStat(
+                                        label = "การนอนล่าสุด",
+                                        value =
+                                            if (savedMins > 0L) "${savedMins / 60} ชม. ${savedMins % 60} น."
+                                            else "ยังไม่มีบันทึก",
+                                        large = savedMins > 0L,
+                                    )
+                                }
+                            }
+                            if (isSleeping) {
+                                BetaBreathingAura(
+                                    thinking = false,
+                                    modifier = Modifier.size(56.dp),
+                                    accentColor = t.accent,
+                                ) {
+                                    Box(
+                                        Modifier.size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(t.accentSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(Modifier.size(10.dp).clip(CircleShape).background(t.accent))
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isSleeping) {
+                            Action("ตื่นแล้ว") {
+                                val started =
+                                    Instant.ofEpochMilli(startedAt)
+                                        .atZone(ZoneId.systemDefault())
+                                val date = started.toLocalDate().toString()
+                                val stored = b.day(date)
+                                val end = ZonedDateTime.now()
+                                val update =
+                                    stored
+                                        .obj("sleep")
+                                        .change(
+                                            "bedTime" to
+                                                JsonPrimitive(
+                                                    started.toLocalTime().withNano(0).toString()
+                                                ),
+                                            "wakeTime" to
+                                                JsonPrimitive(end.toLocalTime().withNano(0).toString()),
+                                            "durationMins" to
+                                                JsonPrimitive(
+                                                    Duration.between(started, end).toMinutes()
+                                                ),
+                                        )
+                                d.edit(
+                                    b,
+                                    "บันทึกคืน $date แล้ว",
+                                    b.change("activeSleepSession" to JsonNull)
+                                        .editDay(date, stored.change("sleep" to update)),
+                                )
+                            }
+                        } else {
+                            Action("เริ่มนอน") {
+                                d.edit(
+                                    b,
+                                    "เริ่มจับเวลาแล้ว",
+                                    b.change(
+                                        "activeSleepSession" to
+                                            buildJsonObject {
+                                                put("startedAt", System.currentTimeMillis())
+                                                put("active", true)
+                                                put("dateKey", key)
+                                                put("bedTime", now.toLocalTime().toString())
+                                            }
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "sleep-manual")) {
+                        SectionHeader("บันทึกช่วงนอนเอง")
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        ) {
+                            Box(Modifier.weight(1f)) { Entry("เข้านอน HH:mm", bed) { bed = it } }
+                            Box(Modifier.weight(1f)) { Entry("ตื่น HH:mm", wake) { wake = it } }
+                        }
+                        Tag("คุณภาพการนอนด่วน")
+                        Choices(listOf("หลับสนิท", "ดี", "ตื่นกลางดึก", "ง่วง"), quality) {
+                            quality = it
+                        }
+                        Entry("คุณภาพการนอน", quality) { quality = it }
+                        Action("บันทึกช่วงนอน") {
+                            val mins = runCatching { duration(bed, wake) }.getOrNull()
+                            if (mins == null) d.status.value = "ตรวจเวลาอีกครั้ง"
+                            else
+                                save(
+                                    "นอน $mins นาที",
+                                    "sleep" to
+                                        sleep.change(
+                                            "bedTime" to JsonPrimitive(bed),
+                                            "wakeTime" to JsonPrimitive(wake),
+                                            "durationMins" to JsonPrimitive(mins),
+                                            "quality" to JsonPrimitive(quality),
+                                        ),
+                                )
+                        }
+                        Link("ตั้งปลุก") { go("plan") }
+                    }
                 }
                 "checkin" -> {
                     val t = telemetry
