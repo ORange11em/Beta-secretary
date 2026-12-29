@@ -743,27 +743,95 @@ fun LazyListScope.module(
             }
         }
     }
-    if (page == "progress")
-        items(
-            b.rows("bodyLogs").sortedByDescending { it.text("date") },
-            key = { "body" + it.text("id") },
-        ) { row ->
-            Tag(
-                row.text("date") +
-                    (if (row.text("id").startsWith("seed-")) " • ค่าเริ่มต้นเดิม" else "")
-            )
-            Text(
-                "น้ำหนัก " +
-                    row.text("weightKg").ifBlank { "—" } +
-                    " กก.  •  สะโพก " +
-                    row.text("hipCm").ifBlank { "—" } +
-                    " ซม."
-            )
+    if (page == "progress") {
+        val bodyLogs = b.rows("bodyLogs").sortedByDescending { it.text("date") }
+        item("body-header") {
+            SectionHeader("ประวัติสัดส่วน (${bodyLogs.size})")
         }
+        if (bodyLogs.isEmpty()) {
+            item("body-empty") {
+                BetaEmptyState(
+                    title = "ยังไม่มีประวัติสัดส่วน",
+                    subtitle = "กรอกน้ำหนักหรือสัดส่วนด้านบนเพื่อเริ่มติดตามแนวโน้มรายสัปดาห์",
+                )
+            }
+        } else {
+            itemsIndexed(
+                bodyLogs,
+                key = { _, it -> "body" + it.text("id") },
+            ) { idx, row ->
+                val t = telemetry
+                val isSeed = row.text("id").startsWith("seed-")
+                val weight = row.text("weightKg").ifBlank { "—" }
+                val waist = row.text("waistMinCm").ifBlank { row.text("waistNavelCm").ifBlank { "—" } }
+                val hip = row.text("hipCm").ifBlank { "—" }
+                BetaCard(
+                    modifier =
+                        Modifier.animateItem(
+                                placementSpec =
+                                    tween(
+                                        BetaMotionDuration.medium,
+                                        easing = BetaMotionEasing.EmphasizedEnter,
+                                    )
+                            )
+                            .betaStaggeredItem(idx, "body-" + row.text("id")),
+                    padding = PaddingValues(BetaSpacing.md),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tag(row.text("date") + (if (isSeed) " • ค่าเริ่มต้นเดิม" else ""))
+                        if (isSeed) {
+                            Text(
+                                "ข้อมูลอ้างอิง",
+                                color = t.muted,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TelemetryStat(
+                            label = "น้ำหนัก",
+                            value = weight,
+                            unit = "กก.",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(30.dp).background(t.borderSubtle))
+                        TelemetryStat(
+                            label = "เอว",
+                            value = waist,
+                            unit = "ซม.",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(30.dp).background(t.borderSubtle))
+                        TelemetryStat(
+                            label = "สะโพก",
+                            value = hip,
+                            unit = "ซม.",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text(
+                        "น้ำหนัก $weight กก.  •  สะโพก $hip ซม.",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 fun Progress(d: Desk, b: Obj, key: String, now: LocalDateTime) {
+    val t = telemetry
+    val sem = BetaThemeTokens.semantic
     val log =
         b.rows("bodyLogs").find { it.text("date") == key && !it.text("id").startsWith("seed-") }
             ?: empty
@@ -777,43 +845,134 @@ fun Progress(d: Desk, b: Obj, key: String, now: LocalDateTime) {
     val fields =
         names.map { (field, label) ->
             val value = rememberSaveable(key) { mutableStateOf(log.text(field)) }
-            Entry(label, value.value) { value.value = it }
-            field to value
+            Triple(field, label, value)
         }
-    Action("ตรวจสัดส่วน") {
-        d.proposeEdit { book ->
-            val row =
-                Obj(
-                        log +
-                            fields.associate { (k, v) ->
-                                k to
-                                    if (v.value.isBlank()) JsonNull
-                                    else JsonPrimitive(v.value.toDouble())
-                            }
+
+    // 1. Body Measurements Card
+    BetaCard(modifier = Modifier.betaStaggeredItem(0, "progress-metrics-$key")) {
+        LiveBadge(
+            label = if (log.isNotEmpty()) "BODY METRICS • บันทึกแล้ว" else "BODY METRICS • $key",
+            active = log.isNotEmpty(),
+            color = if (log.isNotEmpty()) sem.success else t.accent,
+        )
+        Title("บันทึกสัดส่วน")
+        fields.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                pair.forEach { (_, label, state) ->
+                    BetaTextField(
+                        label = label,
+                        value = state.value,
+                        onValueChange = { state.value = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions =
+                            androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType =
+                                    androidx.compose.ui.text.input.KeyboardType.Decimal
+                            ),
                     )
-                    .change(
-                        "date" to JsonPrimitive(key),
-                        "id" to JsonPrimitive(log.text("id").ifEmpty { opId() }),
-                    )
-            Proposal("สัดส่วน • $key", book.upsert("bodyLogs", row))
+                }
+            }
         }
+        BetaPrimaryButton(
+            label = "ตรวจสัดส่วน",
+            onClick = {
+                d.proposeEdit { book ->
+                    val row =
+                        Obj(
+                                log +
+                                    fields.associate { (k, _, v) ->
+                                        k to
+                                            if (v.value.isBlank()) JsonNull
+                                            else JsonPrimitive(v.value.toDouble())
+                                    }
+                            )
+                            .change(
+                                "date" to JsonPrimitive(key),
+                                "id" to JsonPrimitive(log.text("id").ifEmpty { opId() }),
+                            )
+                    Proposal("สัดส่วน • $key", book.upsert("bodyLogs", row))
+                }
+            },
+        )
     }
-    Gallery(d, b, "progress", key)
-    Title("ทบทวนสัปดาห์")
-    Text(weekReport(b, now.toLocalDate()))
-    ServiceButton(d, Feature.REVIEW, weekReport(b, now.toLocalDate()))
+
+    // 2. Progress Photos Card
+    BetaCard(modifier = Modifier.betaStaggeredItem(1, "progress-gallery-$key")) {
+        LiveBadge(label = "PROGRESS PHOTOS", active = false)
+        Gallery(d, b, "progress", key)
+    }
+
+    // 3. Weekly Review & 7-Day Trend Card
     val recent = (0..6).map { b.day(now.toLocalDate().minusDays(it.toLong()).toString()) }
     val prev = (7..13).map { b.day(now.toLocalDate().minusDays(it.toLong()).toString()) }
-    val delta = recent.count { it.isNotEmpty() } - prev.count { it.isNotEmpty() }
-    Text(
-        "บันทึก ${recent.count{it.isNotEmpty()}} วัน • เทียบ 7 วันก่อน " +
-            if (delta == 0) "เท่าเดิม"
-            else if (delta > 0) "เพิ่ม $delta วัน" else "ลด ${-delta} วัน"
-    )
+    val recentCount = recent.count { it.isNotEmpty() }
+    val delta = recentCount - prev.count { it.isNotEmpty() }
+    val trendTone =
+        when {
+            delta > 0 -> sem.success
+            delta < 0 -> t.amber
+            else -> t.muted
+        }
+    val trendBg =
+        when {
+            delta > 0 -> sem.successContainer
+            delta < 0 -> sem.warningContainer
+            else -> t.surfaceRaised
+        }
+    val report = remember(b, now.toLocalDate()) { weekReport(b, now.toLocalDate()) }
     var notes by rememberSaveable { mutableStateOf(b.text("weeklyNotes")) }
-    Entry("อยากจำอะไรไว้บ้าง", notes) { notes = it }
-    Link("บันทึกสัปดาห์") {
-        d.edit(b, "บันทึกแล้ว", b.change("weeklyNotes" to JsonPrimitive(notes)))
+
+    BetaCard(
+        modifier = Modifier.betaStaggeredItem(2, "progress-review-$key").betaSmoothContentSize(),
+        accentBorder = if (delta > 0) sem.success.copy(alpha = 0.45f) else null,
+    ) {
+        LiveBadge(
+            label = "WEEKLY REVIEW • $recentCount/7 วัน",
+            active = recentCount > 0,
+            color = if (recentCount >= 4) sem.success else t.accent,
+        )
+        Title("ทบทวนสัปดาห์")
+        Text(
+            text = report,
+            color = t.ink,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(BetaRadius.md))
+                    .background(trendBg)
+                    .border(1.dp, trendTone.copy(alpha = 0.35f), RoundedCornerShape(BetaRadius.md))
+                    .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text =
+                    "บันทึก $recentCount วัน • เทียบ 7 วันก่อน " +
+                        if (delta == 0) "เท่าเดิม"
+                        else if (delta > 0) "เพิ่ม $delta วัน" else "ลด ${-delta} วัน",
+                color = if (delta == 0) t.ink else trendTone,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        ServiceButton(d, Feature.REVIEW, report)
+        BetaTextField(
+            label = "อยากจำอะไรไว้บ้าง",
+            value = notes,
+            onValueChange = { notes = it },
+            minLines = 2,
+            maxLines = 4,
+        )
+        BetaOutlinedButton(
+            label = "บันทึกสัปดาห์",
+            onClick = {
+                d.edit(b, "บันทึกแล้ว", b.change("weeklyNotes" to JsonPrimitive(notes)))
+            },
+        )
     }
 }
 
