@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
 import androidx.navigation.compose.*
+import app.beta.ui.components.BetaCard
 import app.beta.ui.components.BetaChipGroup
 import app.beta.ui.components.BetaDialog
 import app.beta.ui.components.BetaPrimaryButton
@@ -39,6 +40,8 @@ import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaThemeRevealHost
 import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaStaggeredItem
 import app.beta.ui.motion.rememberBetaThemeRevealState
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
@@ -623,6 +626,10 @@ fun Beta(d: Desk) {
                                         )
                                     },
                                 ) {
+                                    var previewLook by
+                                        remember { mutableStateOf<Pair<String, Int>?>(null) }
+                                    val slotLabels =
+                                        remember { listOf("เช้า", "ทำงาน", "เย็น", "พัก", "กลางคืน") }
                                     LazyColumn(
                                         Modifier.fillMaxSize(),
                                         list,
@@ -655,16 +662,150 @@ fun Beta(d: Desk) {
                                                 }
                                                 chatAgenda(model, now, d, go)
                                             }
-                                            "closet" ->
-                                                items(titles.keys.toList(), key = { it }) { key ->
-                                                    Tag(titles.getValue(key))
-                                                    Row(
-                                                        Modifier.horizontalScroll(rememberScrollState())
+                                            "closet" -> {
+                                                item("closet-header") {
+                                                    BetaCard(
+                                                        modifier =
+                                                            Modifier.betaStaggeredItem(
+                                                                0,
+                                                                "closet-header",
+                                                            )
                                                     ) {
-                                                        repeat(5) { Portrait(key, it, 92) }
+                                                        LiveBadge(
+                                                            label = "WARDROBE • ทุกลุคของเบต้า",
+                                                            active = true,
+                                                        )
+                                                        Title("ตู้เสื้อผ้าของเบต้า")
+                                                        Text(
+                                                            "ลุคจะเปลี่ยนตามหน้าจอและช่วงเวลาในวัน • แตะที่รูปเพื่อดูภาพขยาย",
+                                                            color = t.muted,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                        )
                                                     }
                                                 }
+                                                itemsIndexed(
+                                                    titles.keys.toList(),
+                                                    key = { _, it -> it },
+                                                ) { idx, key ->
+                                                    val screenTitle = titles.getValue(key)
+                                                    BetaCard(
+                                                        modifier =
+                                                            Modifier.betaStaggeredItem(
+                                                                idx + 1,
+                                                                "closet-$key",
+                                                            ),
+                                                        padding = PaddingValues(BetaSpacing.md),
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement =
+                                                                Arrangement.SpaceBetween,
+                                                            verticalAlignment =
+                                                                Alignment.CenterVertically,
+                                                        ) {
+                                                            Text(
+                                                                text = screenTitle,
+                                                                color = t.ink,
+                                                                style =
+                                                                    MaterialTheme.typography.titleMedium,
+                                                            )
+                                                            Tag("5 ช่วงเวลา")
+                                                        }
+                                                        Row(
+                                                            modifier =
+                                                                Modifier.fillMaxWidth()
+                                                                    .horizontalScroll(
+                                                                        rememberScrollState()
+                                                                    ),
+                                                            horizontalArrangement =
+                                                                Arrangement.spacedBy(
+                                                                    BetaSpacing.sm
+                                                                ),
+                                                        ) {
+                                                            repeat(5) { slotIdx ->
+                                                                val slotLabel = slotLabels[slotIdx]
+                                                                val tileSrc =
+                                                                    remember(key, slotIdx) {
+                                                                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                                                                    }
+                                                                val tileShape =
+                                                                    RoundedCornerShape(
+                                                                        BetaRadius.md
+                                                                    )
+                                                                Column(
+                                                                    modifier =
+                                                                        Modifier.betaPressScale(
+                                                                                tileSrc,
+                                                                                0.95f,
+                                                                            )
+                                                                            .clip(tileShape)
+                                                                            .background(
+                                                                                t.surfaceRaised,
+                                                                                tileShape,
+                                                                            )
+                                                                            .border(
+                                                                                1.dp,
+                                                                                t.borderSubtle,
+                                                                                tileShape,
+                                                                            )
+                                                                            .clickable(
+                                                                                interactionSource =
+                                                                                    tileSrc,
+                                                                                indication = null,
+                                                                            ) {
+                                                                                haptic.performHapticFeedback(
+                                                                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                                                                )
+                                                                                previewLook =
+                                                                                    key to slotIdx
+                                                                            }
+                                                                            .semantics {
+                                                                                contentDescription =
+                                                                                    "$screenTitle ลุค$slotLabel"
+                                                                            }
+                                                                            .padding(
+                                                                                BetaSpacing.xs
+                                                                            ),
+                                                                    horizontalAlignment =
+                                                                        Alignment.CenterHorizontally,
+                                                                    verticalArrangement =
+                                                                        Arrangement.spacedBy(
+                                                                            BetaSpacing.xxs
+                                                                        ),
+                                                                ) {
+                                                                    Portrait(key, slotIdx, 96)
+                                                                    Text(
+                                                                        text = slotLabel,
+                                                                        color = t.muted,
+                                                                        style =
+                                                                            MaterialTheme.typography.labelSmall,
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             else -> module(page, d, b, prefs, now, go, pageSlot)
+                                        }
+                                    }
+                                    if (page == "closet") {
+                                        previewLook?.let { (lookKey, lookSlot) ->
+                                            val lookTitle = titles[lookKey] ?: lookKey
+                                            val slotLabel = slotLabels.getOrElse(lookSlot) { "" }
+                                            BetaDialog(
+                                                onDismissRequest = { previewLook = null },
+                                                title = "$lookTitle • ลุค$slotLabel",
+                                                confirmLabel = "ปิด",
+                                                onConfirm = { previewLook = null },
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Portrait(lookKey, lookSlot, 220)
+                                                }
+                                            }
                                         }
                                     }
                                 }
