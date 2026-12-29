@@ -1113,28 +1113,40 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
         },
     )
 
-    // Compact Coach Mode + Intensity + Collapsible Readiness/Pre-Check Card
     val symptoms = day.obj("symptoms")
     val hasSymptom = listOf("migraine", "rib").any { symptoms.text(it) !in listOf("none", "") }
     val beforeWater = day.text("preWorkoutWater") == "true"
     var readinessOpen by rememberSaveable { mutableStateOf(hasSymptom) }
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
+    val readinessArrowRot by
+        animateFloatAsState(
+            targetValue = if (readinessOpen) 180f else 0f,
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+            label = "readinessArrow",
+        )
 
     TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
         accentBorder = if (hasSymptom) t.amber.copy(alpha = 0.6f) else null,
         padding = PaddingValues(14.dp),
     ) {
         TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
         TelemetrySegmented(listOf("เบา", "ปานกลาง", "หนัก"), level) { d.setting("level", it) }
 
-        // Collapsible readiness summary bar
+        // Collapsible readiness summary bar (>=48dp touch target + rotating chevron)
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
                     .background(t.surfaceRaised)
-                    .border(1.dp, t.borderSubtle, RoundedCornerShape(10.dp))
-                    .clickable { readinessOpen = !readinessOpen }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.sm))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        readinessOpen = !readinessOpen
+                    }
+                    .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1142,8 +1154,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                 Text(
                     "เช็กก่อนฝึก • น้ำ • เสียงนำ",
                     color = t.ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     buildString {
@@ -1154,28 +1165,39 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                         append(if (ready) "เสียงนำเปิด" else "เสียงนำปิด")
                     },
                     color = if (hasSymptom) t.amber else t.muted,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Text(if (readinessOpen) "▲" else "▼", color = t.muted, fontSize = 12.sp)
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (readinessOpen) "ย่อเช็กก่อนฝึก" else "ขยายเช็กก่อนฝึก",
+                tint = t.muted,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = readinessArrowRot },
+            )
         }
 
-        AnimatedVisibility(visible = readinessOpen) {
+        AnimatedVisibility(
+            visible = readinessOpen,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
             ) {
                 val note = day.obj("healthNotes").text("general")
                 if (note.isNotBlank()) {
-                    Text(note, color = t.muted, fontSize = 13.sp)
+                    Text(note, color = t.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 PreCheck(d, b, key)
                 HorizontalDivider(color = t.borderSubtle)
                 Row(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .heightIn(min = BetaTouchTarget.min)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
                             .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 d.edit(
                                     b,
                                     "อัปเดตแล้ว",
@@ -1192,18 +1214,19 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                     Text(
                         if (beforeWater) "✓ ดื่มน้ำก่อนฝึกแล้ว" else "เช็กน้ำก่อนฝึก",
                         color = t.ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     Switch(
                         checked = beforeWater,
                         onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             d.edit(
                                 b,
                                 "อัปเดตแล้ว",
                                 b.editDay(key, day.change("preWorkoutWater" to JsonPrimitive(it))),
                             )
                         },
+                        modifier = Modifier.semantics { contentDescription = "เช็กน้ำก่อนฝึก" },
                         colors =
                             SwitchDefaults.colors(
                                 checkedThumbColor = t.onLime,
@@ -1214,8 +1237,12 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                 Row(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { toggleVoice() }
+                            .heightIn(min = BetaTouchTarget.min)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                toggleVoice()
+                            }
                             .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1223,13 +1250,16 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                     Text(
                         if (ready) "ปิดเสียงนำ" else "เปิดเสียงนำภาษาไทยจากเครื่อง",
                         color = t.ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     Switch(
                         checked = ready,
-                        onCheckedChange = { toggleVoice() },
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            toggleVoice()
+                        },
+                        modifier = Modifier.semantics { contentDescription = "เสียงนำภาษาไทย" },
                         colors =
                             SwitchDefaults.colors(
                                 checkedThumbColor = t.onAccent,
@@ -1276,6 +1306,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
             checks = checks,
             onToggle = { id ->
                 val done = checks.text(id) == "true"
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 val next =
                     w.change(
                         "checks" to checks.change(id to JsonPrimitive(!done)),
@@ -1308,6 +1339,8 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
 @Composable
 private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     var seconds by remember(end) { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         do {
@@ -1315,7 +1348,11 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
             delay(250)
         } while (seconds > 0)
     }
-    AnimatedVisibility(visible = seconds > 0) {
+    AnimatedVisibility(
+        visible = seconds > 0,
+        enter = BetaTransitions.panelEnter(reduceMotion),
+        exit = BetaTransitions.panelExit(reduceMotion),
+    ) {
         TelemetryCard(accentBorder = t.accent, padding = PaddingValues(14.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1330,25 +1367,39 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
                     valueColor = t.accent,
                     large = true,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                    val addSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val skipSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(
                         modifier =
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            Modifier.heightIn(min = BetaTouchTarget.min)
+                                .betaPressScale(addSrc)
+                                .clip(RoundedCornerShape(BetaRadius.sm))
                                 .background(t.surfaceRaised)
-                                .border(1.dp, t.border, RoundedCornerShape(10.dp))
-                                .clickable(onClick = onAdd)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .border(1.dp, t.border, RoundedCornerShape(BetaRadius.sm))
+                                .clickable(interactionSource = addSrc, indication = null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onAdd()
+                                }
+                                .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("+15 วิ", color = t.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("+15 วิ", color = t.ink, style = MaterialTheme.typography.labelMedium)
                     }
                     Box(
                         modifier =
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            Modifier.heightIn(min = BetaTouchTarget.min)
+                                .betaPressScale(skipSrc)
+                                .clip(RoundedCornerShape(BetaRadius.sm))
                                 .background(t.accent)
-                                .clickable(onClick = onSkip)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .clickable(interactionSource = skipSrc, indication = null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSkip()
+                                }
+                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("ข้าม", color = t.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("ข้าม", color = t.onAccent, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
