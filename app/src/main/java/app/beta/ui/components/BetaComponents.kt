@@ -71,11 +71,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -956,23 +959,21 @@ fun BetaEmptyState(
 ) {
     val t = telemetry
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val floatScale =
+    val floatScaleState: State<Float> =
         if (reduceMotion) {
-            1f
+            remember { mutableFloatStateOf(1f) }
         } else {
             val transition = rememberInfiniteTransition(label = "emptyFloat")
-            val v by
-                transition.animateFloat(
-                    initialValue = 0.97f,
-                    targetValue = 1.03f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                    label = "emptyScale",
-                )
-            v
+            transition.animateFloat(
+                initialValue = 0.97f,
+                targetValue = 1.03f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                label = "emptyScale",
+            )
         }
 
     BetaCard(
@@ -988,8 +989,9 @@ fun BetaEmptyState(
                 modifier =
                     Modifier.size(64.dp)
                         .graphicsLayer {
-                            scaleX = floatScale
-                            scaleY = floatScale
+                            val s = floatScaleState.value
+                            scaleX = s
+                            scaleY = s
                         }
                         .clip(CircleShape)
                         .background(t.accentSoft)
@@ -1035,7 +1037,9 @@ fun rememberBetaShimmerBrush(): Brush {
     val sem = BetaThemeTokens.semantic
     val reduceMotion = BetaThemeTokens.reduceMotion
     if (reduceMotion) {
-        return Brush.linearGradient(listOf(sem.shimmerBase, sem.shimmerBase))
+        return remember(sem.shimmerBase) {
+            Brush.linearGradient(listOf(sem.shimmerBase, sem.shimmerBase))
+        }
     }
     val transition = rememberInfiniteTransition(label = "betaShimmer")
     val translate by
@@ -1062,13 +1066,47 @@ fun BetaSkeletonBox(
     height: Dp = 20.dp,
     radius: Dp = BetaRadius.sm,
 ) {
-    val brush = rememberBetaShimmerBrush()
+    val sem = BetaThemeTokens.semantic
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val colors = remember(sem.shimmerBase, sem.shimmerHighlight) {
+        listOf(sem.shimmerBase, sem.shimmerHighlight, sem.shimmerBase)
+    }
+    val translateState: State<Float>? =
+        if (reduceMotion) {
+            null
+        } else {
+            val transition = rememberInfiniteTransition(label = "betaShimmer")
+            transition.animateFloat(
+                initialValue = -300f,
+                targetValue = 900f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 1200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "shimmerTranslate",
+            )
+        }
     Box(
         modifier =
             modifier
                 .height(height)
                 .clip(RoundedCornerShape(radius))
-                .background(brush)
+                .drawBehind {
+                    if (translateState == null) {
+                        drawRect(color = sem.shimmerBase)
+                    } else {
+                        val x = translateState.value
+                        drawRect(
+                            brush =
+                                Brush.linearGradient(
+                                    colors = colors,
+                                    start = Offset(x, 0f),
+                                    end = Offset(x + 360f, 180f),
+                                )
+                        )
+                    }
+                }
     )
 }
 

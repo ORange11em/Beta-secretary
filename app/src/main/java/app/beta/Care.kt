@@ -761,6 +761,7 @@ fun LazyListScope.module(
                 key = { _, it -> "body" + it.text("id") },
             ) { idx, row ->
                 val t = telemetry
+                val reduceMotion = BetaThemeTokens.reduceMotion
                 val isSeed = row.text("id").startsWith("seed-")
                 val weight = row.text("weightKg").ifBlank { "—" }
                 val waist = row.text("waistMinCm").ifBlank { row.text("waistNavelCm").ifBlank { "—" } }
@@ -768,11 +769,7 @@ fun LazyListScope.module(
                 BetaCard(
                     modifier =
                         Modifier.animateItem(
-                                placementSpec =
-                                    tween(
-                                        BetaMotionDuration.medium,
-                                        easing = BetaMotionEasing.EmphasizedEnter,
-                                    )
+                                placementSpec = BetaMotionSpec.offsetSpring(reduceMotion)
                             )
                             .betaStaggeredItem(idx, "body-" + row.text("id")),
                     padding = PaddingValues(BetaSpacing.md),
@@ -1312,13 +1309,19 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(label, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                label,
+                                color = t.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                             if (group == "scannedMeals") {
                                 Text(
                                     "SCAN",
                                     color = t.onLime,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
                                     modifier =
                                         Modifier.clip(RoundedCornerShape(5.dp))
                                             .background(t.lime)
@@ -1329,7 +1332,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
                         Text(
                             "× $qtyStr • $kcalStr kcal • โปรตีน $proteinStr ก. • โซเดียม $sodiumStr มก.",
                             color = t.muted,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     Link("ลบ $label") {
@@ -1591,9 +1594,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
             Text(
                 "โหมดโค้ช",
                 color = t.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
+                style = MaterialTheme.typography.labelMedium,
             )
             TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
         }

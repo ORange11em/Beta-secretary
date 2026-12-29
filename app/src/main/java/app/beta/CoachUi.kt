@@ -46,6 +46,7 @@ import kotlinx.serialization.json.*
 @Composable
 fun PreCheck(d: Desk, b: Obj, key: String) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
     val day = b.day(key)
     val symptoms = day.obj("symptoms")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -54,8 +55,7 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
                 Text(
                     name,
                     color = t.muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 val labels =
                     mapOf(
@@ -74,7 +74,11 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
             }
         }
         val flagged = listOf("migraine", "rib").any { symptoms.text(it) !in listOf("none", "") }
-        AnimatedVisibility(visible = flagged) {
+        AnimatedVisibility(
+            visible = flagged,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -87,8 +91,7 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
                 Text(
                     "วันนี้พักก่อนได้นะคะ ถ้าอาการหนักหรือไม่ดีขึ้นควรปรึกษาบุคลากรทางการแพทย์",
                     color = t.ink,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 Action("พักการฝึก") { d.setting("coach", "พัก") }
             }
@@ -540,11 +543,9 @@ private fun DetailRow(label: String, body: String, accent: Color = telemetry.mut
         Text(
             label,
             color = accent,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
+            style = MaterialTheme.typography.labelSmall,
         )
-        Text(body, color = t.ink.copy(alpha = 0.92f), fontSize = 13.sp, lineHeight = 19.sp)
+        Text(body, color = t.ink.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -589,8 +590,7 @@ fun Circuit(w: Obj, goal: Int, save: (Obj, String) -> Unit, say: (String) -> Uni
             Text(
                 "บันทึกแล้ว $recorded รอบ",
                 color = t.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
 
@@ -613,13 +613,12 @@ fun Circuit(w: Obj, goal: Int, save: (Obj, String) -> Unit, say: (String) -> Uni
             Text(
                 stage.name,
                 color = t.ink,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
             )
             Text(
                 "$target รอบ • ขยับ 45 วินาที พัก 15 วินาที",
                 color = t.muted,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
 
@@ -752,16 +751,12 @@ fun LiveWorkoutSheet(
                         Text(
                             "SESSION PROGRESS",
                             color = t.muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp,
+                            style = MaterialTheme.typography.labelSmall,
                         )
                         Text(
                             "$doneCount / ${ids.size}",
                             color = t.lime,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                     LinearProgressIndicator(

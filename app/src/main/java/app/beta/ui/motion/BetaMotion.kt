@@ -45,7 +45,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -638,23 +640,21 @@ fun BetaTypingDots(
     dotSize: Dp = 7.dp,
 ) {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val phase =
+    val phaseState: State<Float> =
         if (reduceMotion) {
-            0f
+            remember { mutableFloatStateOf(0f) }
         } else {
             val transition = rememberInfiniteTransition(label = "betaTyping")
-            val v by
-                transition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = (2.0 * PI).toFloat(),
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(durationMillis = 900, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                    label = "typingPhase",
-                )
-            v
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = (2.0 * PI).toFloat(),
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "typingPhase",
+            )
         }
 
     val ampPx = with(LocalDensity.current) { 4.dp.toPx() }
@@ -664,13 +664,17 @@ fun BetaTypingDots(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { i ->
-            val offsetY = if (reduceMotion) 0f else sin(phase - i * 0.9f) * ampPx
-            val alpha = if (reduceMotion) 0.75f else (0.45f + 0.55f * ((sin(phase - i * 0.9f) + 1f) / 2f))
             Box(
                 Modifier.size(dotSize)
                     .graphicsLayer {
-                        translationY = offsetY
-                        this.alpha = alpha
+                        if (reduceMotion) {
+                            translationY = 0f
+                            alpha = 0.75f
+                        } else {
+                            val s = sin(phaseState.value - i * 0.9f)
+                            translationY = s * ampPx
+                            alpha = 0.45f + 0.55f * ((s + 1f) / 2f)
+                        }
                     }
                     .clip(CircleShape)
                     .background(color)
@@ -695,14 +699,14 @@ fun BetaBreathingAura(
     val reduceMotion = BetaThemeTokens.reduceMotion
     val t = telemetry
 
-    val breathScale: Float
-    val ringRotation: Float
+    val breathScaleState: State<Float>
+    val ringRotationState: State<Float>
     if (reduceMotion) {
-        breathScale = 1f
-        ringRotation = 0f
+        breathScaleState = remember { mutableFloatStateOf(1f) }
+        ringRotationState = remember { mutableFloatStateOf(0f) }
     } else {
         val transition = rememberInfiniteTransition(label = "betaAura")
-        val b by
+        breathScaleState =
             transition.animateFloat(
                 initialValue = 1f,
                 targetValue = if (thinking) 1.03f else 1.05f,
@@ -713,7 +717,7 @@ fun BetaBreathingAura(
                     ),
                 label = "breathScale",
             )
-        val r by
+        ringRotationState =
             transition.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
@@ -724,34 +728,36 @@ fun BetaBreathingAura(
                     ),
                 label = "thinkRotate",
             )
-        breathScale = b
-        ringRotation = r
     }
+
+    val sweepBrush =
+        remember(accentColor, t.lime) {
+            Brush.sweepGradient(
+                listOf(
+                    Color.Transparent,
+                    accentColor.copy(alpha = 0.25f),
+                    accentColor,
+                    t.lime,
+                    Color.Transparent,
+                )
+            )
+        }
 
     Box(
         modifier =
             modifier.graphicsLayer {
-                scaleX = breathScale
-                scaleY = breathScale
+                val s = breathScaleState.value
+                scaleX = s
+                scaleY = s
             },
         contentAlignment = Alignment.Center,
     ) {
         if (thinking) {
             Canvas(Modifier.matchParentSize()) {
                 val stroke = 2.5.dp.toPx()
-                val brush =
-                    Brush.sweepGradient(
-                        listOf(
-                            Color.Transparent,
-                            accentColor.copy(alpha = 0.25f),
-                            accentColor,
-                            t.lime,
-                            Color.Transparent,
-                        )
-                    )
-                rotate(ringRotation) {
+                rotate(ringRotationState.value) {
                     drawCircle(
-                        brush = brush,
+                        brush = sweepBrush,
                         radius = size.minDimension / 2f - stroke,
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
@@ -937,7 +943,7 @@ fun BetaThemeRevealHost(
         }
     }
 
-    val active = progress.value < 0.999f
+    val active by remember { derivedStateOf { progress.value < 0.999f } }
     val underlay = state.previousBackground
 
     CompositionLocalProvider(LocalThemeReveal provides state) {

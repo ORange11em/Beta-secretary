@@ -132,13 +132,7 @@ fun LazyListScope.planner(
         Box(
             modifier =
                 Modifier.fillMaxWidth()
-                    .animateItem(
-                        placementSpec =
-                            tween(
-                                BetaMotionDuration.medium,
-                                easing = BetaMotionEasing.EmphasizedEnter,
-                            )
-                    )
+                    .animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
                     .betaStaggeredItem(1 + idx, "plan-ev-" + e.text("id"))
         ) {
             Column(
@@ -361,19 +355,14 @@ fun LazyListScope.planner(
 
     itemsIndexed(b.rows("alarms"), key = { _, it -> "alarm" + it.text("id") }) { idx, alarm ->
         val t = telemetry
+        val reduceMotion = BetaThemeTokens.reduceMotion
         val haptic = LocalHapticFeedback.current
         val enabled = alarm.text("enabled") == "true"
         val expired = alarm.number("once") in 1..System.currentTimeMillis()
         val isOn = enabled && !expired
         BetaCard(
             modifier =
-                Modifier.animateItem(
-                        placementSpec =
-                            tween(
-                                BetaMotionDuration.medium,
-                                easing = BetaMotionEasing.EmphasizedEnter,
-                            )
-                    )
+                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
                     .betaStaggeredItem(idx, "alarm-card-" + alarm.text("id")),
             accentBorder = if (isOn) t.accent.copy(alpha = 0.45f) else null,
             padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
@@ -1110,13 +1099,7 @@ fun LazyListScope.finance(
 
         BetaCard(
             modifier =
-                Modifier.animateItem(
-                        placementSpec =
-                            tween(
-                                BetaMotionDuration.medium,
-                                easing = BetaMotionEasing.EmphasizedEnter,
-                            )
-                    )
+                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
                     .betaStaggeredItem(2 + idx, "fin-row-" + row.text("id"))
                     .betaSmoothContentSize(),
             padding = PaddingValues(BetaSpacing.md),

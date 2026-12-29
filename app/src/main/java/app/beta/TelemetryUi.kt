@@ -120,23 +120,21 @@ fun LiveBadge(
 ) {
     val t = telemetry
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val pulse =
+    val pulseState: State<Float> =
         if (!active || reduceMotion) {
-            1f
+            remember { mutableFloatStateOf(1f) }
         } else {
             val transition = rememberInfiniteTransition(label = "livePulse")
-            val v by
-                transition.animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 1f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(900, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                    label = "dotAlpha",
-                )
-            v
+            transition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(900, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                label = "dotAlpha",
+            )
         }
     val badgeShape = RoundedCornerShape(BetaRadius.sm)
     val labelColor =
@@ -159,8 +157,9 @@ fun LiveBadge(
     ) {
         Box(
             Modifier.size(7.dp)
+                .graphicsLayer { alpha = if (active) pulseState.value else 1f }
                 .clip(CircleShape)
-                .background(if (active) color.copy(alpha = pulse) else t.muted)
+                .background(if (active) color else t.muted)
         )
         Text(
             label,
@@ -263,6 +262,7 @@ fun TelemetryStat(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(bottom = if (large) 6.dp else 4.dp),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -488,20 +488,20 @@ fun WorkoutCircuitTrack(
             doneCount == 0 -> 0f
             else -> (activeIndex.coerceIn(0, stations.lastIndex).toFloat() / stations.lastIndex.toFloat())
         }
-    val animatedProgress by
+    val animatedProgressState =
         animateFloatAsState(
             targetValue = targetFraction,
             animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
             label = "trackProgress",
         )
-    val haloScale: Float
-    val haloAlpha: Float
+    val haloScaleState: State<Float>
+    val haloAlphaState: State<Float>
     if (reduceMotion) {
-        haloScale = 1.25f
-        haloAlpha = 0.25f
+        haloScaleState = remember { mutableFloatStateOf(1.25f) }
+        haloAlphaState = remember { mutableFloatStateOf(0.25f) }
     } else {
         val pulseTransition = rememberInfiniteTransition(label = "nodePulse")
-        val s by
+        haloScaleState =
             pulseTransition.animateFloat(
                 initialValue = 1f,
                 targetValue = 1.9f,
@@ -509,7 +509,7 @@ fun WorkoutCircuitTrack(
                     infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
                 label = "haloScale",
             )
-        val a by
+        haloAlphaState =
             pulseTransition.animateFloat(
                 initialValue = 0.55f,
                 targetValue = 0f,
@@ -517,8 +517,6 @@ fun WorkoutCircuitTrack(
                     infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
                 label = "haloAlpha",
             )
-        haloScale = s
-        haloAlpha = a
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -527,7 +525,7 @@ fun WorkoutCircuitTrack(
                 Modifier.fillMaxWidth()
                     .height(142.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (t.dark) Color(0xFF0E1117) else t.surfaceRaised)
+                    .background(if (t.dark) t.bg else t.surfaceRaised)
                     .border(1.dp, t.borderSubtle, RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
@@ -535,6 +533,9 @@ fun WorkoutCircuitTrack(
                 val w = size.width
                 val h = size.height
                 val cy = h * 0.52f
+                val animatedProgress = animatedProgressState.value
+                val haloScale = haloScaleState.value
+                val haloAlpha = haloAlphaState.value
 
                 // Subtle telemetry crosshair grid
                 val gridColor = t.border.copy(alpha = if (t.dark) 0.28f else 0.45f)
@@ -640,16 +641,15 @@ fun WorkoutCircuitTrack(
                 Text(
                     "SESSION TRACK",
                     color = t.muted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.sp,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "$doneCount / ${stations.size} SECTORS",
                     color = if (doneCount == stations.size && stations.isNotEmpty()) t.lime else t.ink,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
                 )
             }
             if (activeIndex in stations.indices) {
@@ -661,15 +661,13 @@ fun WorkoutCircuitTrack(
                     Text(
                         "S${activeIndex + 1}",
                         color = t.accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
                     )
                     Text(
                         stations[activeIndex],
                         color = t.ink,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -876,14 +874,18 @@ fun CircularTelemetryTimer(
     modifier: Modifier = Modifier,
 ) {
     val t = telemetry
-    val smoothFraction by
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val fontScale = LocalDensity.current.fontScale
+    val timerFontSp = (44f / fontScale.coerceAtLeast(1f).coerceAtMost(1.85f)).coerceAtLeast(24f).sp
+    val smoothFractionState =
         animateFloatAsState(
-            fraction.coerceIn(0f, 1f),
-            tween(220, easing = LinearEasing),
+            targetValue = fraction.coerceIn(0f, 1f),
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, 220),
             label = "ringProgress",
         )
     Box(modifier = modifier.size(210.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val smoothFraction = smoothFractionState.value
             val strokeW = 10.dp.toPx()
             val inset = strokeW / 2f + 6.dp.toPx()
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
@@ -936,23 +938,23 @@ fun CircularTelemetryTimer(
             )
         }
         Column(
-            modifier = Modifier.padding(horizontal = 28.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 timeText,
                 color = t.ink,
-                fontSize = 44.sp,
-                lineHeight = 48.sp,
+                fontSize = timerFontSp,
+                lineHeight = timerFontSp * 1.15f,
                 fontWeight = FontWeight.Bold,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false,
             )
             Text(
                 subtitle,
                 color = t.muted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

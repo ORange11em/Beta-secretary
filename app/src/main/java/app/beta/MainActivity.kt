@@ -231,6 +231,7 @@ fun Avatar(page: String, slot: Int, dp: Int, open: () -> Unit) {
 @Composable
 fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
     val t = telemetry
+    val (id, alt) = looks.getValue("beta_${page}_$slot")
     val shape = RoundedCornerShape(BetaRadius.sm)
     Box(
         modifier =
@@ -241,10 +242,14 @@ fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
                     shape,
                 )
                 .border(1.dp, t.border, shape)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "$alt • คุยกับเบต้า"
+                }
                 .clickable(onClickLabel = "คุยกับเบต้า", onClick = open),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Avatar(page, slot, 44, open)
+        Art(id, null, Modifier.width(44.dp).aspectRatio(.9f))
     }
 }
 
@@ -631,7 +636,12 @@ fun Beta(d: Desk) {
                                     val slotLabels =
                                         remember { listOf("เช้า", "ทำงาน", "เย็น", "พัก", "กลางคืน") }
                                     LazyColumn(
-                                        Modifier.fillMaxSize(),
+                                        Modifier.align(Alignment.TopCenter)
+                                            .then(
+                                                if (wide) Modifier.widthIn(max = 760.dp)
+                                                else Modifier
+                                            )
+                                            .fillMaxSize(),
                                         list,
                                         contentPadding =
                                             if (page == "plan")

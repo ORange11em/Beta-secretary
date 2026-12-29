@@ -1632,11 +1632,9 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
     val list = model.chat(now.toLocalDate())
     if (list.isNotEmpty()) item("agenda") { SectionHeader("วันนี้และพรุ่งนี้") }
     itemsIndexed(list, key = { _, it -> "slot-" + it.text("id") }) { idx, e ->
+        val reduceMotion = BetaThemeTokens.reduceMotion
         Box(
-            Modifier.animateItem(
-                    placementSpec =
-                        tween(BetaMotionDuration.medium, easing = BetaMotionEasing.EmphasizedEnter)
-                )
+            Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
                 .betaStaggeredItem(idx, "chat-slot-" + e.text("id"))
         ) {
             Timeline(e) {
@@ -1653,6 +1651,7 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
         contentType = { _, _ -> "chatLine" },
     ) { idx, row ->
         val t = telemetry
+        val reduceMotion = BetaThemeTokens.reduceMotion
         val userShape =
             RoundedCornerShape(
                 topStart = BetaRadius.lg,
@@ -1670,13 +1669,7 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .animateItem(
-                        placementSpec =
-                            tween(
-                                BetaMotionDuration.medium,
-                                easing = BetaMotionEasing.EmphasizedEnter,
-                            )
-                    )
+                    .animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
                     .betaStaggeredItem(idx, "msg-bubble-" + row.text("id")),
             verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
