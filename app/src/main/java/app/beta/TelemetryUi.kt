@@ -686,52 +686,111 @@ fun TelemetryBottomBar(
     labels: List<String>,
     onSelect: (String) -> Unit,
 ) {
+    if (roots.isEmpty()) return
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val activeIdx = roots.indexOf(active).coerceAtLeast(0)
+    val liftPx = with(LocalDensity.current) { 3.dp.toPx() }
+
     Column(
         modifier = Modifier.fillMaxWidth().background(t.surface)
     ) {
         HorizontalDivider(color = t.border, thickness = 1.dp)
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = BetaSpacing.xs)
         ) {
-            roots.forEachIndexed { idx, key ->
-                val isSelected = active == key
-                val tint by
-                    animateColorAsState(
-                        if (isSelected) t.accent else t.muted,
-                        tween(180),
-                        label = "navTint",
-                    )
-                Column(
-                    modifier =
-                        Modifier.weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelect(key) }
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
-                            }
-                            .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        Modifier.width(if (isSelected) 22.dp else 0.dp)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(t.accent)
-                    )
-                    NavVectorIcon(key, tint, Modifier.size(22.dp))
-                    Text(
-                        labels[idx],
-                        color = if (isSelected) t.ink else t.muted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            val slotWidth = maxWidth / roots.size
+            val indicatorWidth = 28.dp
+            val targetOffset = slotWidth * activeIdx + (slotWidth - indicatorWidth) / 2f
+            val indicatorOffset by
+                animateDpAsState(
+                    targetValue = targetOffset,
+                    animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
+                    label = "navIndicatorSlide",
+                )
+
+            // Gliding top indicator pill
+            Box(
+                modifier =
+                    Modifier.offset(x = indicatorOffset)
+                        .padding(top = 4.dp)
+                        .width(indicatorWidth)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(BetaRadius.pill))
+                        .background(t.accent)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                roots.forEachIndexed { idx, key ->
+                    val isSelected = active == key
+                    val source = remember { MutableInteractionSource() }
+                    val tint by
+                        animateColorAsState(
+                            targetValue = if (isSelected) t.accent else t.muted,
+                            animationSpec =
+                                BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                            label = "navTint",
+                        )
+                    val iconScale by
+                        animateFloatAsState(
+                            targetValue = if (isSelected && !reduceMotion) 1.1f else 1f,
+                            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+                            label = "navIconScale",
+                        )
+                    val iconLift by
+                        animateFloatAsState(
+                            targetValue = if (isSelected && !reduceMotion) -liftPx else 0f,
+                            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+                            label = "navIconLift",
+                        )
+                    Column(
+                        modifier =
+                            Modifier.weight(1f)
+                                .heightIn(min = BetaTouchTarget.min)
+                                .clip(RoundedCornerShape(BetaRadius.sm))
+                                .clickable(
+                                    interactionSource = source,
+                                    indication = null,
+                                    onClick = {
+                                        haptic.performHapticFeedback(
+                                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                        )
+                                        onSelect(key)
+                                    },
+                                )
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                                .padding(top = 12.dp, bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                    translationY = iconLift
+                                }
+                        ) {
+                            NavVectorIcon(key, tint, Modifier.size(22.dp))
+                        }
+                        Text(
+                            labels[idx],
+                            color = if (isSelected) t.ink else t.muted,
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

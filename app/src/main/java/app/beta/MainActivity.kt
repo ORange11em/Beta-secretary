@@ -34,6 +34,12 @@ import app.beta.ui.components.BetaPrimaryButton
 import app.beta.ui.components.BetaSkeletonScreen
 import app.beta.ui.components.BetaTextButton
 import app.beta.ui.components.BetaTextField
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaThemeRevealHost
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.rememberBetaThemeRevealState
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaTheme
@@ -75,6 +81,31 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val reduceMotion =
+                runCatching {
+                    android.provider.Settings.Global.getFloat(
+                        contentResolver,
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f,
+                    ) == 0f
+                }.getOrDefault(false)
+            splashScreen.setOnExitAnimationListener { splashView ->
+                if (reduceMotion) {
+                    splashView.remove()
+                } else {
+                    splashView
+                        .animate()
+                        .alpha(0f)
+                        .scaleX(1.08f)
+                        .scaleY(1.08f)
+                        .setDuration(BetaMotionDuration.medium.toLong())
+                        .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                        .withEndAction { splashView.remove() }
+                        .start()
+                }
+            }
+        }
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (BuildConfig.BUILD_TYPE == "benchmark") FrameRun.start(window)
@@ -323,6 +354,10 @@ fun Beta(d: Desk) {
             }
         }
         val t = telemetry
+        val reduceMotion = BetaThemeTokens.reduceMotion
+        val revealState = rememberBetaThemeRevealState()
+        val haptic = LocalHapticFeedback.current
+        BetaThemeRevealHost(state = revealState) {
         Surface(modifier = Modifier.fillMaxSize(), color = t.bg, contentColor = t.ink) {
             val navLabels =
                 if (LocalDensity.current.fontScale >= 1.5f) listOf("วันนี้", "แผน", "ดูแล", "เงิน")
@@ -334,17 +369,35 @@ fun Beta(d: Desk) {
                         containerColor = t.surface,
                         contentColor = t.ink,
                     ) {
-                        roots.forEachIndexed { i, key ->
+                        roots.forEachIndexed { _, key ->
                             val isSelected = active == key
+                            val iconScale by
+                                animateFloatAsState(
+                                    targetValue = if (isSelected && !reduceMotion) 1.1f else 1f,
+                                    animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+                                    label = "railScale",
+                                )
                             NavigationRailItem(
-                                isSelected,
-                                { go(key) },
-                                {
-                                    NavVectorIcon(
-                                        key,
-                                        if (isSelected) t.accent else t.muted,
-                                        Modifier.size(22.dp),
+                                selected = isSelected,
+                                onClick = {
+                                    haptic.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
                                     )
+                                    go(key)
+                                },
+                                icon = {
+                                    Box(
+                                        Modifier.graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                    ) {
+                                        NavVectorIcon(
+                                            key,
+                                            if (isSelected) t.accent else t.muted,
+                                            Modifier.size(22.dp),
+                                        )
+                                    }
                                 },
                                 label = { Text(titles.getValue(key)) },
                             )
@@ -368,18 +421,49 @@ fun Beta(d: Desk) {
                                 }
                             if (route !in setOf("today", "workout", "food", "chat"))
                                 TopBarAvatar(route, slot) { go("chat") }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    titles.getValue(route),
-                                    color = t.ink,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                                if (route == "today")
+                            AnimatedContent(
+                                targetState = route,
+                                modifier = Modifier.weight(1f),
+                                transitionSpec = {
+                                    if (reduceMotion) {
+                                        fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                            fadeOut(tween(BetaMotionDuration.reducedFade))
+                                    } else {
+                                        (fadeIn(
+                                            tween(
+                                                BetaMotionDuration.short,
+                                                easing = BetaMotionEasing.EmphasizedEnter,
+                                            )
+                                        ) +
+                                            slideInVertically(
+                                                tween(
+                                                    BetaMotionDuration.medium,
+                                                    easing = BetaMotionEasing.EmphasizedEnter,
+                                                )
+                                            ) { it / 5 }) togetherWith
+                                            fadeOut(
+                                                tween(
+                                                    BetaMotionDuration.short,
+                                                    easing = BetaMotionEasing.EmphasizedExit,
+                                                )
+                                            )
+                                    }
+                                },
+                                label = "topBarTitle",
+                            ) { targetRoute ->
+                                Column {
                                     Text(
-                                        thaiDate(now.toLocalDate()),
-                                        color = t.muted,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        titles.getValue(targetRoute),
+                                        color = t.ink,
+                                        style = MaterialTheme.typography.headlineSmall,
                                     )
+                                    if (targetRoute == "today")
+                                        Text(
+                                            thaiDate(now.toLocalDate()),
+                                            color = t.muted,
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                }
                             }
                             if (route != "profile")
                                 GlassIconButton({ go("profile") }, "โปรไฟล์") {
@@ -415,8 +499,54 @@ fun Beta(d: Desk) {
                         nav,
                         "today",
                         Modifier.weight(1f),
-                        enterTransition = { fadeIn(tween(200)) },
-                        exitTransition = { fadeOut(tween(180)) },
+                        enterTransition = {
+                            val from = initialState.destination.route
+                            val to = targetState.destination.route
+                            if (from in roots && to in roots) {
+                                BetaTransitions.sharedAxisXEnter(
+                                    forward = roots.indexOf(to) >= roots.indexOf(from),
+                                    reduceMotion = reduceMotion,
+                                )
+                            } else {
+                                BetaTransitions.containerEnter(reduceMotion)
+                            }
+                        },
+                        exitTransition = {
+                            val from = initialState.destination.route
+                            val to = targetState.destination.route
+                            if (from in roots && to in roots) {
+                                BetaTransitions.sharedAxisXExit(
+                                    forward = roots.indexOf(to) >= roots.indexOf(from),
+                                    reduceMotion = reduceMotion,
+                                )
+                            } else {
+                                BetaTransitions.containerExit(reduceMotion)
+                            }
+                        },
+                        popEnterTransition = {
+                            val from = initialState.destination.route
+                            val to = targetState.destination.route
+                            if (from in roots && to in roots) {
+                                BetaTransitions.sharedAxisXEnter(
+                                    forward = roots.indexOf(to) >= roots.indexOf(from),
+                                    reduceMotion = reduceMotion,
+                                )
+                            } else {
+                                BetaTransitions.containerEnter(reduceMotion)
+                            }
+                        },
+                        popExitTransition = {
+                            val from = initialState.destination.route
+                            val to = targetState.destination.route
+                            if (from in roots && to in roots) {
+                                BetaTransitions.sharedAxisXExit(
+                                    forward = roots.indexOf(to) >= roots.indexOf(from),
+                                    reduceMotion = reduceMotion,
+                                )
+                            } else {
+                                BetaTransitions.containerExit(reduceMotion)
+                            }
+                        },
                     ) {
                         titles.keys.forEach { page ->
                             composable(page) {
@@ -511,6 +641,7 @@ fun Beta(d: Desk) {
                         TelemetryBottomBar(roots, active, navLabels, go)
                 }
             }
+        }
         }
         val p by d.pending.collectAsStateWithLifecycle()
         p?.let { change ->
