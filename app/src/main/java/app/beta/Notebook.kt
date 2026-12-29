@@ -1160,6 +1160,10 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
 
 @Composable
 fun BackupScreen(d: Desk, b: Obj, go: Go) {
+    val t = telemetry
+    val sem = BetaThemeTokens.semantic
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     var password by remember { mutableStateOf("") }
     var photos by rememberSaveable { mutableStateOf(false) }
     var chat by rememberSaveable { mutableStateOf(false) }
@@ -1180,119 +1184,447 @@ fun BackupScreen(d: Desk, b: Obj, go: Go) {
             }
         }
     var restore by rememberSaveable { mutableStateOf(false) }
+
+    val encryptionLabel =
+        when {
+            password.isEmpty() -> "JSON ธรรมดา • ไม่มีรหัสผ่าน"
+            password.length < 10 -> "รหัสผ่านสั้นเกินไป (${password.length}/10 ตัว)"
+            else -> "เข้ารหัส AES • พร้อมใช้"
+        }
+    val encryptionColor =
+        when {
+            password.isEmpty() -> t.muted
+            password.length < 10 -> sem.warning
+            else -> sem.success
+        }
+
     Stack {
-        Text(
-            "เก็บแอปและไฟล์เดิมไว้จนตรวจยอดครบ • ไฟล์เดิมไม่รวมรูป ตู้เสื้อผ้า แชต รีวิว และค่าตั้งบางอย่าง"
-        )
-        Text(
-            "ไฟล์ JSON อ่านได้โดยทุกคนที่มีไฟล์ ใส่รหัสผ่านอย่างน้อย 10 ตัวเพื่อเข้ารหัส หรือเว้นว่างเพื่อใช้ JSON"
-        )
-        app.beta.ui.components.BetaTextField(
-            label = "รหัสผ่านไฟล์",
-            value = password,
-            onValueChange = { password = it },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        Text("เลือกหมวดส่วนตัวสำหรับนำเข้าและส่งออก")
-        Link(if (photos) "✓ รวมรูปย่อ" else "ไม่รวมรูปย่อ") {
-            photos = !photos
-            d.plan.value = null
-        }
-        Link(if (chat) "✓ รวมประวัติคำสั่ง" else "ไม่รวมประวัติคำสั่ง") {
-            chat = !chat
-            d.plan.value = null
-        }
-        Action("เลือกไฟล์เพื่อดูตัวอย่าง") { open.launch(arrayOf("*/*")) }
-        plan?.let { p ->
-            val source = p.incoming
-            val rows = source.rows("financeEntries").distinctBy { it.text("id") }
-            val dates =
-                (source.obj("days").keys +
-                        rows.map { it.text("date") } +
-                        source.rows("appointments").map { it.text("date") } +
-                        source.rows("bodyLogs").map { it.text("date") })
-                    .sorted()
-            var choice by
-                remember(p) {
-                    mutableStateOf(if (p.preview.conflicts.isEmpty()) "เก็บของเดิม" else "")
+        // 1. Encryption & Privacy Scope Card
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(0, "backup-config").betaSmoothContentSize(),
+            accentBorder = if (password.length >= 10) sem.success.copy(alpha = 0.45f) else null,
+        ) {
+            LiveBadge(
+                label = encryptionLabel,
+                active = password.isNotEmpty(),
+                color = encryptionColor,
+            )
+            Title("รหัสผ่านและหมวดส่วนตัว")
+            Text(
+                "เก็บแอปและไฟล์เดิมไว้จนตรวจยอดครบ • ไฟล์เดิมไม่รวมรูป ตู้เสื้อผ้า แชต รีวิว และค่าตั้งบางอย่าง",
+                color = t.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "ไฟล์ JSON อ่านได้โดยทุกคนที่มีไฟล์ ใส่รหัสผ่านอย่างน้อย 10 ตัวเพื่อเข้ารหัส หรือเว้นว่างเพื่อใช้ JSON",
+                color = t.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            BetaTextField(
+                label = "รหัสผ่านไฟล์",
+                value = password,
+                onValueChange = { password = it },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+            )
+            Tag("เลือกหมวดส่วนตัวสำหรับนำเข้าและส่งออก")
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.md))
+                        .background(t.surfaceRaised)
+                        .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.md))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            photos = !photos
+                            d.plan.value = null
+                        }
+                        .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (photos) "✓ รวมรูปย่อ" else "ไม่รวมรูปย่อ",
+                        color = t.ink,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "แนบภาพถ่ายสัดส่วนและใบเสร็จในไฟล์สำรอง",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
-            var confirm by remember(p) { mutableStateOf(false) }
-            Title("ตรวจไฟล์ก่อนนำเข้า")
-            Text(
-                "รูปย่อ ${source.rows("betaPhotos").size} • คำสั่ง ${source.rows("betaMessages").size} • ประวัติโค้ช ${source.obj("coachLog").obj("entries").size}"
+                Switch(
+                    checked = photos,
+                    onCheckedChange = { enabled ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        photos = enabled
+                        d.plan.value = null
+                    },
+                    modifier = Modifier.semantics { contentDescription = "รวมรูปย่อในไฟล์สำรอง" },
+                )
+            }
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.md))
+                        .background(t.surfaceRaised)
+                        .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.md))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            chat = !chat
+                            d.plan.value = null
+                        }
+                        .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (chat) "✓ รวมประวัติคำสั่ง" else "ไม่รวมประวัติคำสั่ง",
+                        color = t.ink,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "แนบประวัติการสนทนากับเบต้าในไฟล์สำรอง",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(
+                    checked = chat,
+                    onCheckedChange = { enabled ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        chat = enabled
+                        d.plan.value = null
+                    },
+                    modifier =
+                        Modifier.semantics { contentDescription = "รวมประวัติคำสั่งในไฟล์สำรอง" },
+                )
+            }
+        }
+
+        // 2. Import & Preview Card
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(1, "backup-import").betaSmoothContentSize(),
+            accentBorder = if (plan != null) t.accent.copy(alpha = 0.55f) else null,
+        ) {
+            LiveBadge(
+                label = if (plan != null) "IMPORT PREVIEW • รอตรวจยอด" else "IMPORT • นำเข้าข้อมูล",
+                active = plan != null,
+                color = if (plan != null) sem.success else t.accent,
             )
-            Text(
-                "วัน ${source.obj("days").size} • นัด ${source.rows("appointments").size} • ปลุก ${source.rows("alarms").size} • สัดส่วน ${source.rows("bodyLogs").size}"
+            Title("นำเข้าข้อมูล")
+            BetaPrimaryButton(
+                label = "เลือกไฟล์เพื่อดูตัวอย่าง",
+                onClick = { open.launch(arrayOf("*/*")) },
             )
-            if (dates.isNotEmpty()) Text(dates.first() + " – " + dates.last())
-            Text(
-                "การเงิน ${rows.size} รายการ • รับ " +
-                    money(
-                        rows.filter { it.text("type") == "income" }.sumOf { it.number("amount") }
-                    ) +
-                    " • จ่าย " +
-                    money(
-                        rows.filter { it.text("type") == "expense" }.sumOf { it.number("amount") }
-                    ) +
-                    " บาท"
-            )
-            Text("ซ้ำ ${p.preview.duplicates} • ขัดแย้ง ${p.preview.conflicts.size}")
-            var choices by remember(p) { mutableStateOf(emptyMap<String, Boolean>()) }
-            var page by remember(p) { mutableIntStateOf(0) }
-            if (choice != "แทนที่ทั้งหมวด" && p.preview.conflicts.isNotEmpty()) {
-                Text("เลือกข้อยกเว้นทีละรายการ • กำหนดแล้ว ${choices.size}")
-                p.preview.conflicts.drop(page).take(5).forEach { path ->
-                    Text(path)
-                    val labels = listOf("ตามกลุ่ม", "ในเครื่อง", "จากไฟล์")
-                    Choices(
-                        labels,
-                        labels[
-                            when (choices[path]) {
-                                null -> 0
-                                false -> 1
-                                true -> 2
-                            }],
+            AnimatedVisibility(
+                visible = plan != null,
+                enter = BetaTransitions.panelEnter(reduceMotion),
+                exit = BetaTransitions.panelExit(reduceMotion),
+            ) {
+                plan?.let { p ->
+                    val source = p.incoming
+                    val rows = source.rows("financeEntries").distinctBy { it.text("id") }
+                    val dates =
+                        (source.obj("days").keys +
+                                rows.map { it.text("date") } +
+                                source.rows("appointments").map { it.text("date") } +
+                                source.rows("bodyLogs").map { it.text("date") })
+                            .sorted()
+                    var choice by
+                        remember(p) {
+                            mutableStateOf(if (p.preview.conflicts.isEmpty()) "เก็บของเดิม" else "")
+                        }
+                    var confirm by remember(p) { mutableStateOf(false) }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = BetaSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                     ) {
-                        choices =
-                            if (it == labels.first()) choices - path
-                            else choices + (path to (it == labels.last()))
-                        confirm = false
+                        HorizontalDivider(color = t.borderSubtle)
+                        Title("ตรวจไฟล์ก่อนนำเข้า")
+                        if (dates.isNotEmpty()) {
+                            Tag("ช่วงข้อมูล • ${dates.first()} – ${dates.last()}")
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TelemetryStat(
+                                label = "วัน",
+                                value = "${source.obj("days").size}",
+                                unit = "",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(Modifier.width(1.dp).height(28.dp).background(t.borderSubtle))
+                            TelemetryStat(
+                                label = "นัด",
+                                value = "${source.rows("appointments").size}",
+                                unit = "",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(Modifier.width(1.dp).height(28.dp).background(t.borderSubtle))
+                            TelemetryStat(
+                                label = "ปลุก",
+                                value = "${source.rows("alarms").size}",
+                                unit = "",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(Modifier.width(1.dp).height(28.dp).background(t.borderSubtle))
+                            TelemetryStat(
+                                label = "สัดส่วน",
+                                value = "${source.rows("bodyLogs").size}",
+                                unit = "",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Text(
+                            "รูปย่อ ${source.rows("betaPhotos").size} • คำสั่ง ${source.rows("betaMessages").size} • ประวัติโค้ช ${source.obj("coachLog").obj("entries").size}",
+                            color = t.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            "การเงิน ${rows.size} รายการ • รับ " +
+                                money(
+                                    rows
+                                        .filter { it.text("type") == "income" }
+                                        .sumOf { it.number("amount") }
+                                ) +
+                                " • จ่าย " +
+                                money(
+                                    rows
+                                        .filter { it.text("type") == "expense" }
+                                        .sumOf { it.number("amount") }
+                                ) +
+                                " บาท",
+                            color = t.ink,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        val hasConflicts = p.preview.conflicts.isNotEmpty()
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(BetaRadius.md))
+                                    .background(
+                                        if (hasConflicts) sem.warningContainer else sem.successContainer
+                                    )
+                                    .border(
+                                        1.dp,
+                                        (if (hasConflicts) sem.warning else sem.success).copy(
+                                            alpha = 0.4f
+                                        ),
+                                        RoundedCornerShape(BetaRadius.md),
+                                    )
+                                    .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "ซ้ำ ${p.preview.duplicates} • ขัดแย้ง ${p.preview.conflicts.size}",
+                                color = if (hasConflicts) sem.warning else sem.success,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        var choices by remember(p) { mutableStateOf(emptyMap<String, Boolean>()) }
+                        var page by remember(p) { mutableIntStateOf(0) }
+                        AnimatedVisibility(
+                            visible = choice != "แทนที่ทั้งหมวด" && p.preview.conflicts.isNotEmpty(),
+                            enter = BetaTransitions.panelEnter(reduceMotion),
+                            exit = BetaTransitions.panelExit(reduceMotion),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                                Tag(
+                                    "เลือกข้อยกเว้นทีละรายการ • กำหนดแล้ว ${choices.size}/${p.preview.conflicts.size}"
+                                )
+                                AnimatedContent(
+                                    targetState = page,
+                                    transitionSpec = {
+                                        if (reduceMotion) {
+                                            fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                                fadeOut(tween(BetaMotionDuration.reducedFade))
+                                        } else {
+                                            val forward = targetState >= initialState
+                                            BetaTransitions.sharedAxisXEnter(forward, false) togetherWith
+                                                BetaTransitions.sharedAxisXExit(forward, false)
+                                        }
+                                    },
+                                    label = "conflictPage",
+                                ) { currentPage ->
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)
+                                    ) {
+                                        p.preview.conflicts.drop(currentPage).take(5).forEach { path ->
+                                            Column(
+                                                modifier =
+                                                    Modifier.fillMaxWidth()
+                                                        .clip(RoundedCornerShape(BetaRadius.md))
+                                                        .background(t.surfaceRaised)
+                                                        .border(
+                                                            1.dp,
+                                                            t.borderSubtle,
+                                                            RoundedCornerShape(BetaRadius.md),
+                                                        )
+                                                        .padding(BetaSpacing.sm),
+                                                verticalArrangement =
+                                                    Arrangement.spacedBy(BetaSpacing.xs),
+                                            ) {
+                                                Text(
+                                                    path,
+                                                    color = t.ink,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                )
+                                                val labels = listOf("ตามกลุ่ม", "ในเครื่อง", "จากไฟล์")
+                                                Choices(
+                                                    labels,
+                                                    labels[
+                                                        when (choices[path]) {
+                                                            null -> 0
+                                                            false -> 1
+                                                            true -> 2
+                                                        }],
+                                                ) {
+                                                    choices =
+                                                        if (it == labels.first()) choices - path
+                                                        else choices + (path to (it == labels.last()))
+                                                    confirm = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                                ) {
+                                    if (page > 0) {
+                                        BetaOutlinedButton(
+                                            label = "ก่อนหน้า",
+                                            onClick = { page -= 5 },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (page + 5 < p.preview.conflicts.size) {
+                                        BetaOutlinedButton(
+                                            label = "ถัดไป",
+                                            onClick = { page += 5 },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "รวมข้อมูลโดยเทียบ ID และวันที่ • หากแทนที่ จะล้างเฉพาะหมวดที่ไฟล์ระบุ",
+                            color = t.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Choices(listOf("เก็บของเดิม", "ใช้ค่าจากไฟล์", "แทนที่ทั้งหมวด"), choice) {
+                            choice = it
+                            confirm = false
+                        }
+                        if (choice.isNotBlank() && !busy) {
+                            BetaPrimaryButton(
+                                label = if (confirm) "ยืนยัน • $choice" else "นำเข้า • $choice",
+                                onClick = {
+                                    if (!confirm) confirm = true
+                                    else
+                                        d.import(
+                                            p,
+                                            choice == "ใช้ค่าจากไฟล์",
+                                            choice == "แทนที่ทั้งหมวด",
+                                            choices,
+                                        )
+                                },
+                            )
+                        }
+                        BetaOutlinedButton(
+                            label = "ยกเลิก",
+                            onClick = { d.plan.value = null },
+                        )
                     }
                 }
-                if (page > 0) Link("ก่อนหน้า") { page -= 5 }
-                if (page + 5 < p.preview.conflicts.size) Link("ถัดไป") { page += 5 }
             }
-            Text("รวมข้อมูลโดยเทียบ ID และวันที่ • หากแทนที่ จะล้างเฉพาะหมวดที่ไฟล์ระบุ")
-            Choices(listOf("เก็บของเดิม", "ใช้ค่าจากไฟล์", "แทนที่ทั้งหมวด"), choice) {
-                choice = it
-                confirm = false
-            }
-            if (choice.isNotBlank() && !busy)
-                Action(if (confirm) "ยืนยัน • $choice" else "นำเข้า • $choice") {
-                    if (!confirm) confirm = true
-                    else d.import(p, choice == "ใช้ค่าจากไฟล์", choice == "แทนที่ทั้งหมวด", choices)
-                }
-            Link("ยกเลิก") { d.plan.value = null }
         }
-        HorizontalDivider()
-        Text(
-            "ข้อมูลในเครื่อง • ${b.obj("days").size} วัน • การเงิน ${b.rows("financeEntries").size} รายการ"
-        )
-        if (password.isEmpty() || password.length >= 10)
-            Action(if (password.isEmpty()) "ส่งออก JSON ธรรมดา" else "ส่งออกแบบเข้ารหัส") {
-                d.exportRequest = Triple(password, photos, chat)
-                save.launch("beta-${LocalDate.now()}." + if (password.isEmpty()) "json" else "beta")
-            }
-        Link(
-            if (restore) "ยืนยันแทนที่ข้อมูลปัจจุบันด้วยจุดกู้คืน" else "กู้คืนก่อนการนำเข้าล่าสุด"
+
+        // 3. Export & Safe Restore Card
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(2, "backup-export").betaSmoothContentSize(),
+            accentBorder = if (restore) sem.warning.copy(alpha = 0.6f) else null,
         ) {
-            if (restore) {
-                d.state.value?.let { d.revert(it.revision, true) }
-                restore = false
-            } else restore = true
+            LiveBadge(label = "EXPORT & RESTORE", active = false)
+            Title("ส่งออกและจุดกู้คืน")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TelemetryStat(
+                    label = "ข้อมูลในเครื่อง",
+                    value = "${b.obj("days").size}",
+                    unit = "วัน",
+                    modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.width(1.dp).height(30.dp).background(t.borderSubtle))
+                TelemetryStat(
+                    label = "การเงิน",
+                    value = "${b.rows("financeEntries").size}",
+                    unit = "รายการ",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (password.isEmpty() || password.length >= 10) {
+                BetaPrimaryButton(
+                    label = if (password.isEmpty()) "ส่งออก JSON ธรรมดา" else "ส่งออกแบบเข้ารหัส",
+                    onClick = {
+                        d.exportRequest = Triple(password, photos, chat)
+                        save.launch(
+                            "beta-${LocalDate.now()}." +
+                                if (password.isEmpty()) "json" else "beta"
+                        )
+                    },
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(BetaRadius.md))
+                            .background(sem.warningContainer)
+                            .border(
+                                1.dp,
+                                sem.warning.copy(alpha = 0.45f),
+                                RoundedCornerShape(BetaRadius.md),
+                            )
+                            .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs)
+                ) {
+                    Text(
+                        "ใส่รหัสผ่านอย่างน้อย 10 ตัวเพื่อส่งออกแบบเข้ารหัส หรือลบให้ว่างเพื่อส่งออก JSON ธรรมดา",
+                        color = sem.warning,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            HorizontalDivider(color = t.borderSubtle)
+            BetaOutlinedButton(
+                label =
+                    if (restore) "ยืนยันแทนที่ข้อมูลปัจจุบันด้วยจุดกู้คืน"
+                    else "กู้คืนก่อนการนำเข้าล่าสุด",
+                onClick = {
+                    if (restore) {
+                        d.state.value?.let { d.revert(it.revision, true) }
+                        restore = false
+                    } else restore = true
+                },
+            )
+            BetaOutlinedButton(
+                label = "กลับหน้าวันนี้",
+                onClick = { go("today") },
+            )
         }
-        Link("กลับหน้าวันนี้") { go("today") }
     }
 }
 
