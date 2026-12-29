@@ -152,16 +152,38 @@ fun PhotoPicker(label: String, d: Desk, read: Boolean = false, chosen: (String) 
             thai = ""
         }
         if (thai.isNotBlank()) {
-            Text(thai)
-            Link("ซ่อนข้อความ") { thai = "" }
+            app.beta.ui.components.BetaCard(padding = PaddingValues(app.beta.ui.theme.BetaSpacing.sm)) {
+                Text(thai, style = MaterialTheme.typography.bodySmall, color = telemetry.ink)
+                Link("ซ่อนข้อความ") { thai = "" }
+            }
         }
     }
-    if (busy) LinearProgressIndicator() else Link(label) { pick.launch(arrayOf("image/*")) }
+    if (busy) {
+        Column(verticalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.xs)) {
+            app.beta.ui.components.BetaSkeletonBox(
+                modifier = Modifier.fillMaxWidth(),
+                height = 18.dp,
+            )
+            Text(
+                "กำลังอ่านรูปในเครื่อง...",
+                color = telemetry.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    } else {
+        app.beta.ui.components.BetaOutlinedButton(label = label, onClick = { pick.launch(arrayOf("image/*")) })
+    }
     if (candidates.isNotEmpty()) {
-        Text("เลือกยอดที่ถูกต้อง • ตัวเลขอาจอ่านผิดได้")
-        Choices(candidates) {
-            chosen(it)
-            candidates = emptyList()
+        app.beta.ui.components.BetaCard(padding = PaddingValues(app.beta.ui.theme.BetaSpacing.sm)) {
+            Text(
+                "เลือกยอดที่ถูกต้อง • ตัวเลขอาจอ่านผิดได้",
+                color = telemetry.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Choices(candidates) {
+                chosen(it)
+                candidates = emptyList()
+            }
         }
     }
 }
@@ -182,7 +204,24 @@ fun Photo(data: String, label: String) {
                     .getOrNull()
             }
     }
-    bitmap?.let { Image(it, label, Modifier.fillMaxWidth().heightIn(max = 280.dp)) }
+    val shape = RoundedCornerShape(app.beta.ui.theme.BetaRadius.md)
+    val loaded = bitmap
+    if (loaded == null) {
+        app.beta.ui.components.BetaSkeletonBox(
+            modifier = Modifier.fillMaxWidth(),
+            height = 120.dp,
+            radius = app.beta.ui.theme.BetaRadius.md,
+        )
+    } else {
+        Image(
+            loaded,
+            label,
+            Modifier.fillMaxWidth()
+                .heightIn(max = 280.dp)
+                .clip(shape)
+                .border(1.dp, telemetry.borderSubtle, shape),
+        )
+    }
 }
 
 @Composable

@@ -935,75 +935,261 @@ fun LazyListScope.finance(
     filter: MoneyFilter,
     balance: Balance?,
 ) {
-    val rows = model.money
     val valid = filter.valid
     val period = filter.period
     val category = filter.category
     val filtered = balance?.rows.orEmpty()
+
     item("totals") {
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
+        val reduceMotion = BetaThemeTokens.reduceMotion
         var query by draft(d, "search")
         var show by rememberSaveable { mutableStateOf(false) }
         val plus = balance?.plus ?: 0L
         val minus = balance?.minus ?: 0L
-        Stack {
-            Choices(listOf("วันนี้", "เดือนนี้", "ทั้งหมด", "เลือกช่วง"), period) {
-                d.setting("period", it)
-            }
-            if (period == "เลือกช่วง") {
-                var a by draft(d, "from")
-                var z by draft(d, "until")
-                Entry("จาก YYYY-MM-DD", a) { a = it }
-                Entry("ถึง YYYY-MM-DD", z) { z = it }
-                if (!valid) Tag("ระบุช่วงวันที่ให้ครบ")
-            }
-            Tag("สุทธิ • $period")
-            if (balance == null) Spacer(Modifier.height(72.dp))
-            else
-                Column {
-                    AnimatedContent(plus - minus, label = "balance") { n ->
+        val net = plus - minus
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+        ) {
+            // Summary Hero Card
+            BetaCard(
+                modifier = Modifier.betaStaggeredItem(0, "fin-summary").betaSmoothContentSize(),
+                accentBorder = if (balance != null && net < 0) sem.error.copy(alpha = 0.45f) else null,
+            ) {
+                Choices(listOf("วันนี้", "เดือนนี้", "ทั้งหมด", "เลือกช่วง"), period) {
+                    d.setting("period", it)
+                }
+                AnimatedVisibility(
+                    visible = period == "เลือกช่วง",
+                    enter = BetaTransitions.panelEnter(reduceMotion),
+                    exit = BetaTransitions.panelExit(reduceMotion),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                        var a by draft(d, "from")
+                        var z by draft(d, "until")
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        ) {
+                            Box(Modifier.weight(1f)) { Entry("จาก YYYY-MM-DD", a) { a = it } }
+                            Box(Modifier.weight(1f)) { Entry("ถึง YYYY-MM-DD", z) { z = it } }
+                        }
+                        if (!valid) {
+                            Text(
+                                "ระบุช่วงวันที่ให้ครบ",
+                                color = sem.warning,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
+
+                Tag("สุทธิ • $period")
+                if (balance == null) {
+                    BetaSkeletonCard(lines = 2)
+                } else {
+                    AnimatedContent(
+                        targetState = net,
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                    fadeOut(tween(BetaMotionDuration.reducedFade))
+                            } else {
+                                (fadeIn(
+                                    tween(
+                                        BetaMotionDuration.short,
+                                        easing = BetaMotionEasing.EmphasizedEnter,
+                                    )
+                                ) +
+                                    slideInVertically(
+                                        tween(
+                                            BetaMotionDuration.medium,
+                                            easing = BetaMotionEasing.EmphasizedEnter,
+                                        )
+                                    ) { it / 4 }) togetherWith
+                                    fadeOut(tween(BetaMotionDuration.short))
+                            }
+                        },
+                        label = "balance",
+                    ) { n ->
                         Text(
-                            money(n) + " ฿",
-                            fontSize = 28.sp,
-                            lineHeight = 42.sp,
-                            fontFamily = FontFamily.Monospace,
+                            text = (if (n > 0) "+" else "") + money(n) + " ฿",
+                            color =
+                                when {
+                                    n > 0 -> sem.success
+                                    n < 0 -> sem.error
+                                    else -> t.ink
+                                },
+                            style =
+                                MaterialTheme.typography.displaySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                ),
                         )
                     }
-                    Text("รับ ${money(plus)}  •  จ่าย ${money(minus)}")
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TelemetryStat(
+                            label = "รายรับ",
+                            value = money(plus),
+                            unit = "฿",
+                            valueColor = sem.success,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(34.dp).background(t.border))
+                        TelemetryStat(
+                            label = "รายจ่าย",
+                            value = money(minus),
+                            unit = "฿",
+                            valueColor = sem.accentText,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-            Action(if (show) "ปิดฟอร์ม" else "＋  บันทึกรายการ") { show = !show }
-            if (show) {
-                key(prefs["financeForm"]) { MoneyForm(d, null, now) }
+
+                Action(if (show) "ปิดฟอร์ม" else "＋  บันทึกรายการ") { show = !show }
+                AnimatedVisibility(
+                    visible = show,
+                    enter = BetaTransitions.panelEnter(reduceMotion),
+                    exit = BetaTransitions.panelExit(reduceMotion),
+                ) {
+                    key(prefs["financeForm"]) { MoneyForm(d, null, now) }
+                }
             }
-            Entry("ค้นหารายการ", query) { query = it }
-            Choices(listOf("ทุกหมวด") + model.categories, category) { d.setting("filter", it) }
-            Tag("พบ ${filtered.size} รายการ")
+
+            // Search & Filter Card
+            BetaCard(
+                modifier = Modifier.betaStaggeredItem(1, "fin-filter").betaSmoothContentSize(),
+                padding = PaddingValues(BetaSpacing.md),
+            ) {
+                Entry("ค้นหารายการ", query) { query = it }
+                Choices(listOf("ทุกหมวด") + model.categories, category) { d.setting("filter", it) }
+                Tag("พบ ${filtered.size} รายการ")
+            }
         }
     }
-    items(filtered, key = { it.text("id") }) { row ->
-        var detail by rememberSaveable { mutableStateOf(false) }
-        Column(Modifier.fillMaxWidth().clickable { detail = !detail }.padding(vertical = 6.dp)) {
-            Tag(row.text("date") + "   " + row.text("time"))
-            Text(row.text("category") + " • " + row.text("note"))
-            Text(
-                (if (row.text("type") == "expense") "−" else "+") + money(row.number("amount")),
-                fontFamily = FontFamily.Monospace,
-            )
-            if (detail) {
-                Text(
-                    listOf("sender", "recipient", "reference")
-                        .map { row.text(it) }
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • ")
+
+    if (balance == null) {
+        item("fin-loading") { BetaSkeletonCard(lines = 3) }
+    } else if (filtered.isEmpty()) {
+        item("fin-empty") {
+            val hasFilter =
+                filter.category != "ทุกหมวด" || prefs["search"].orEmpty().isNotBlank() || filter.period != "ทั้งหมด"
+            Box(Modifier.betaStaggeredItem(2, "fin-empty-box")) {
+                BetaEmptyState(
+                    title = "ไม่พบรายการในช่วงที่เลือก",
+                    subtitle =
+                        if (hasFilter) "ลองล้างตัวกรองหรือสลับช่วงเวลาเพื่อดูรายการอื่นค่ะ"
+                        else "เริ่มบันทึกรายรับ-รายจ่ายหรืออ่านสลิปจากปุ่มด้านบนได้เลยค่ะ",
+                    actionLabel = if (hasFilter) "แสดงทั้งหมด" else null,
+                    onAction =
+                        if (hasFilter) {
+                            {
+                                d.setting("period", "ทั้งหมด")
+                                d.setting("filter", "ทุกหมวด")
+                                d.setting("search", "")
+                            }
+                        } else null,
                 )
-                var editing by rememberSaveable { mutableStateOf(false) }
-                Link(if (editing) "ปิดการแก้ไข" else "แก้ไขรายการ") { editing = !editing }
-                if (editing) key(row) { MoneyForm(d, row, now) }
-                Link("ลบรายการ") {
-                    d.proposeEdit { book ->
-                        Proposal(
-                            "ลบ " + money(row.number("amount")) + " บาท",
-                            book.withRows("financeEntries", book.rows("financeEntries") - row),
-                        )
+            }
+        }
+    }
+
+    itemsIndexed(filtered, key = { _, it -> it.text("id") }) { idx, row ->
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
+        val reduceMotion = BetaThemeTokens.reduceMotion
+        var detail by rememberSaveable { mutableStateOf(false) }
+        val isExpense = row.text("type") == "expense"
+
+        BetaCard(
+            modifier =
+                Modifier.animateItem(
+                        placementSpec =
+                            tween(
+                                BetaMotionDuration.medium,
+                                easing = BetaMotionEasing.EmphasizedEnter,
+                            )
+                    )
+                    .betaStaggeredItem(2 + idx, "fin-row-" + row.text("id"))
+                    .betaSmoothContentSize(),
+            padding = PaddingValues(BetaSpacing.md),
+            onClick = { detail = !detail },
+            onClickLabel = "ดูรายละเอียดรายการ ${row.text("category")}",
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        row.text("date") + " • " + row.text("time"),
+                        color = t.muted,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                    Text(
+                        row.text("category") +
+                            row.text("note").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(),
+                        color = t.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                Text(
+                    (if (isExpense) "−" else "+") + money(row.number("amount")),
+                    color = if (isExpense) sem.accentText else sem.success,
+                    style =
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = detail,
+                enter = BetaTransitions.panelEnter(reduceMotion),
+                exit = BetaTransitions.panelExit(reduceMotion),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                    HorizontalDivider(color = t.borderSubtle)
+                    val meta =
+                        listOf("sender", "recipient", "reference")
+                            .map { row.text(it) }
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • ")
+                    if (meta.isNotBlank()) {
+                        Text(meta, color = t.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    var editing by rememberSaveable { mutableStateOf(false) }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Link(if (editing) "ปิดการแก้ไข" else "แก้ไขรายการ") { editing = !editing }
+                        Link("ลบรายการ") {
+                            d.proposeEdit { book ->
+                                Proposal(
+                                    "ลบ " + money(row.number("amount")) + " บาท",
+                                    book.withRows("financeEntries", book.rows("financeEntries") - row),
+                                )
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = editing,
+                        enter = BetaTransitions.panelEnter(reduceMotion),
+                        exit = BetaTransitions.panelExit(reduceMotion),
+                    ) {
+                        key(row) { MoneyForm(d, row, now) }
                     }
                 }
             }
