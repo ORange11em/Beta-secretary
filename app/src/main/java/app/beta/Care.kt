@@ -335,46 +335,124 @@ fun LazyListScope.module(
                 "workout" -> Workout(d, b, key, prefs, slot, go)
                 "food" -> Food(d, b, key, prefs, slot, go)
                 "health" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val haptic = LocalHapticFeedback.current
                     var steps by rememberSaveable(key) { mutableStateOf(day.text("steps")) }
                     var symptoms by
                         rememberSaveable(key) {
                             mutableStateOf(day.obj("healthNotes").text("general"))
                         }
-                    Entry("ก้าวเดิน", steps) { steps = it }
-                    Entry("อาการก่อนฝึกและบันทึกสุขภาพ", symptoms) { symptoms = it }
-                    Action("บันทึกสุขภาพ") {
-                        if (steps.isNotEmpty() && steps.toLongOrNull() !in 0L..10000000L)
-                            d.status.value = "ตรวจจำนวนก้าว"
-                        else
-                            save(
-                                "บันทึกสุขภาพแล้ว",
-                                "steps" to JsonPrimitive(steps.toLongOrNull()),
-                                "healthNotes" to
-                                    day.obj("healthNotes")
-                                        .change("general" to JsonPrimitive(symptoms)),
-                            )
-                    }
-                    for ((field, label) in
-                        listOf("postureDesk" to "ท่านั่ง", "postureSleep" to "ท่านอน")) {
-                        Link((if (day.text(field) == "true") "✓ " else "") + label) {
-                            save(
-                                "อัปเดตท่าทางแล้ว",
-                                field to JsonPrimitive(day.text(field) != "true"),
-                            )
-                        }
-                    }
-                    Link("เตือนเปลี่ยนท่าใน 30 นาที") {
-                        d.proposeEdit { book ->
-                            propose(
-                                IntentItem.Event(
-                                    "เปลี่ยนท่า",
-                                    LocalDateTime.now().plusMinutes(30).withNano(0),
-                                    length = 1,
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(0, "health-steps")) {
+                        LiveBadge("DAILY HEALTH", active = steps.isNotBlank())
+                        TelemetryStat(
+                            label = "ก้าวเดินวันนี้",
+                            value = day.text("steps").ifBlank { "0" },
+                            unit = "ก้าว",
+                            large = true,
+                        )
+                        BetaTextField(
+                            label = "ก้าวเดิน",
+                            value = steps,
+                            onValueChange = { steps = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                                 ),
-                                book,
-                                now,
-                            )
+                        )
+                        Entry("อาการก่อนฝึกและบันทึกสุขภาพ", symptoms) { symptoms = it }
+                        Action("บันทึกสุขภาพ") {
+                            if (steps.isNotEmpty() && steps.toLongOrNull() !in 0L..10000000L)
+                                d.status.value = "ตรวจจำนวนก้าว"
+                            else
+                                save(
+                                    "บันทึกสุขภาพแล้ว",
+                                    "steps" to JsonPrimitive(steps.toLongOrNull()),
+                                    "healthNotes" to
+                                        day.obj("healthNotes")
+                                            .change("general" to JsonPrimitive(symptoms)),
+                                )
                         }
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "health-posture")) {
+                        SectionHeader("ท่าทางและการพัก")
+                        for ((field, label) in
+                            listOf("postureDesk" to "ท่านั่ง", "postureSleep" to "ท่านอน")) {
+                            val checked = day.text(field) == "true"
+                            val rowSrc =
+                                remember(field) {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
+                            val rowShape = RoundedCornerShape(BetaRadius.sm)
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(min = BetaTouchTarget.min)
+                                        .betaPressScale(rowSrc, 0.98f)
+                                        .clip(rowShape)
+                                        .background(if (checked) sem.successContainer else t.surfaceRaised)
+                                        .border(
+                                            1.dp,
+                                            if (checked) sem.success.copy(alpha = 0.55f) else t.borderSubtle,
+                                            rowShape,
+                                        )
+                                        .clickable(interactionSource = rowSrc, indication = null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            save(
+                                                "อัปเดตท่าทางแล้ว",
+                                                field to JsonPrimitive(!checked),
+                                            )
+                                        }
+                                        .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier.size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(if (checked) sem.success else t.surface)
+                                            .border(
+                                                1.5.dp,
+                                                if (checked) sem.success else t.border,
+                                                CircleShape,
+                                            ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BetaAnimatedCheckmark(
+                                        checked = checked,
+                                        size = 16.dp,
+                                        color = sem.onSuccess,
+                                        strokeWidth = 2.2.dp,
+                                    )
+                                }
+                                Text(
+                                    label,
+                                    color = t.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        BetaOutlinedButton(
+                            label = "เตือนเปลี่ยนท่าใน 30 นาที",
+                            onClick = {
+                                d.proposeEdit { book ->
+                                    propose(
+                                        IntentItem.Event(
+                                            "เปลี่ยนท่า",
+                                            LocalDateTime.now().plusMinutes(30).withNano(0),
+                                            length = 1,
+                                        ),
+                                        book,
+                                        now,
+                                    )
+                                }
+                            },
+                        )
                     }
                 }
                 "sleep" -> {
