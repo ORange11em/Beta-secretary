@@ -256,6 +256,7 @@ fun LazyListScope.today(
 
     item("hello") {
         val t = telemetry
+        val haptic = LocalHapticFeedback.current
         val greeting =
             listOf("อรุณสวัสดิ์", "สวัสดี", "เย็นแล้ว", "พักกันเถอะ", "ราตรีสวัสดิ์")[slot] +
                 prefs["name"].orEmpty().let { if (it.isNotBlank()) " $it" else "" } +
@@ -270,68 +271,94 @@ fun LazyListScope.today(
         val waterText = day.text("waterMl").takeIf { it.isNotBlank() } ?: "0"
         val stepsText = day.text("steps").takeIf { it.isNotBlank() } ?: "—"
 
-        BetaHeroCard(
-            page = "today",
-            slot = slot,
-            badge = greeting,
-            title =
-                if (primary == null) "วันนี้อยากเริ่มจากอะไรดีคะ"
-                else "เตรียมตัวสำหรับนัดถัดไปกันค่ะ",
-            subtitle = "โปรแกรมวันนี้ • ${programs.getValue(progId)}",
-            actionLabel = "คุยกับเบต้า",
-            onAction = { go("chat") },
-            onPortraitClick = { go("chat") },
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(Modifier.betaStaggeredItem(0, "today-hero")) {
+            BetaHeroCard(
+                page = "today",
+                slot = slot,
+                badge = greeting,
+                title =
+                    if (primary == null) "วันนี้อยากเริ่มจากอะไรดีคะ"
+                    else "เตรียมตัวสำหรับนัดถัดไปกันค่ะ",
+                subtitle = "โปรแกรมวันนี้ • ${programs.getValue(progId)}",
+                actionLabel = "คุยกับเบต้า",
+                onAction = { go("chat") },
+                onPortraitClick = { go("chat") },
             ) {
-                Box(
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { go("water") }
-                        .padding(vertical = 2.dp)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TelemetryStat(
-                        label = "น้ำดื่ม",
-                        value = waterText,
-                        unit = "มล.",
-                    )
-                }
-                Box(
-                    Modifier.width(1.dp)
-                        .height(38.dp)
-                        .align(Alignment.CenterVertically)
-                        .background(t.border)
-                )
-                Box(
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { go("workout") }
-                        .padding(vertical = 2.dp)
-                ) {
-                    TelemetryStat(
-                        label = programs.getValue(progId),
-                        value = "$doneChecks/${ids.size}",
-                        valueColor = if (doneChecks > 0 && doneChecks == ids.size) t.lime else t.ink,
-                    )
-                }
-                Box(
-                    Modifier.width(1.dp)
-                        .height(38.dp)
-                        .align(Alignment.CenterVertically)
-                        .background(t.border)
-                )
-                Box(
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { go("health") }
-                        .padding(vertical = 2.dp)
-                ) {
-                    TelemetryStat(
-                        label = "ก้าวเดิน",
-                        value = stepsText,
-                    )
+                    val waterSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(
+                        Modifier.weight(1f)
+                            .heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(waterSrc)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .clickable(
+                                interactionSource = waterSrc,
+                                indication = null,
+                                onClickLabel = "เปิดหน้าบันทึกน้ำดื่ม",
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                go("water")
+                            }
+                            .padding(vertical = BetaSpacing.xxs),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        TelemetryStat(
+                            label = "น้ำดื่ม",
+                            value = waterText,
+                            unit = "มล.",
+                        )
+                    }
+                    Box(Modifier.width(1.dp).height(38.dp).background(t.border))
+                    val workoutSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(
+                        Modifier.weight(1f)
+                            .heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(workoutSrc)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .clickable(
+                                interactionSource = workoutSrc,
+                                indication = null,
+                                onClickLabel = "เปิดหน้าฝึก",
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                go("workout")
+                            }
+                            .padding(vertical = BetaSpacing.xxs),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        TelemetryStat(
+                            label = programs.getValue(progId),
+                            value = "$doneChecks/${ids.size}",
+                            valueColor = if (doneChecks > 0 && doneChecks == ids.size) t.lime else t.ink,
+                        )
+                    }
+                    Box(Modifier.width(1.dp).height(38.dp).background(t.border))
+                    val stepsSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(
+                        Modifier.weight(1f)
+                            .heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(stepsSrc)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .clickable(
+                                interactionSource = stepsSrc,
+                                indication = null,
+                                onClickLabel = "เปิดหน้าสุขภาพ",
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                go("health")
+                            }
+                            .padding(vertical = BetaSpacing.xxs),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        TelemetryStat(
+                            label = "ก้าวเดิน",
+                            value = stepsText,
+                        )
+                    }
                 }
             }
         }
@@ -339,111 +366,146 @@ fun LazyListScope.today(
 
     item("focus") {
         val t = telemetry
-        TelemetryCard(accentBorder = if (primary != null && primary.start() <= now) t.accent else null) {
+        Box(Modifier.betaStaggeredItem(1, "today-focus")) {
             if (primary == null) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "NEXT SCHEDULE",
-                            color = t.muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp,
-                        )
-                        Text(
-                            "ยังไม่มีนัดถัดไปในตอนนี้",
-                            color = t.ink,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-                Action("＋  เพิ่มกิจกรรม") {
-                    d.setting("viewDate", date)
-                    d.addMeeting.value = true
-                    go("plan")
-                }
+                BetaEmptyState(
+                    title = "ยังไม่มีนัดถัดไปในตอนนี้",
+                    subtitle = "วางแผนงานหรือนัดหมายของวันนี้ไว้ให้เบต้าช่วยเตือนได้เลยค่ะ",
+                    actionLabel = "＋  เพิ่มกิจกรรม",
+                    onAction = {
+                        d.setting("viewDate", date)
+                        d.addMeeting.value = true
+                        go("plan")
+                    },
+                )
             } else {
-                LiveBadge(
-                    if (primary.start() <= now) "กำลังถึงเวลา"
-                    else "นัดถัดไป • " + thaiDate(primary.start().toLocalDate()),
-                    active = primary.start() <= now,
-                )
-                TelemetryStat(
-                    label = "TIME",
-                    value = primary.text("startTime"),
-                    large = true,
-                )
-                Title(primary.text("title"))
-                Action("เปิดในตาราง") {
-                    d.setting("viewDate", primary.text("date"))
-                    go("plan")
+                val minsLeft = Duration.between(now, primary.start()).toMinutes()
+                val showCountdown = minsLeft in 1L..120L
+                val isNow = primary.start() <= now
+                TelemetryCard(accentBorder = if (isNow || showCountdown) t.accent else null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        ) {
+                            LiveBadge(
+                                if (isNow) "กำลังถึงเวลา"
+                                else "นัดถัดไป • " + thaiDate(primary.start().toLocalDate()),
+                                active = isNow || showCountdown,
+                            )
+                            TelemetryStat(
+                                label = "TIME",
+                                value = primary.text("startTime"),
+                                large = true,
+                            )
+                        }
+                        if (showCountdown) {
+                            BetaCountdownRing(
+                                fraction = (1f - minsLeft / 120f).coerceIn(0.05f, 1f),
+                                size = 60.dp,
+                                strokeWidth = 5.dp,
+                                color = if (minsLeft <= 15L) t.accent else t.amber,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "$minsLeft",
+                                        color = t.ink,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    )
+                                    Text(
+                                        "นาที",
+                                        color = t.muted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Title(primary.text("title"))
+                    Action("เปิดในตาราง") {
+                        d.setting("viewDate", primary.text("date"))
+                        go("plan")
+                    }
                 }
             }
         }
     }
 
-    items(agenda.drop(1), key = { "next" + it.text("id") }) {
-        Timeline(it) {
-            d.setting("viewDate", it.text("date"))
-            go("plan")
+    val upcoming = agenda.drop(1)
+    itemsIndexed(upcoming, key = { _, it -> "next" + it.text("id") }) { idx, it ->
+        Box(Modifier.animateItem().betaStaggeredItem(2 + idx, "today-up-" + it.text("id"))) {
+            Timeline(it) {
+                d.setting("viewDate", it.text("date"))
+                go("plan")
+            }
         }
     }
 
     item("pins") {
         val t = telemetry
+        val haptic = LocalHapticFeedback.current
         val pins =
             prefs["pins"]?.split(",")?.filter { it in modules }
                 ?: listOf("water", "workout", "food")
-        TelemetryCard {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "ทางลัดของฉัน",
-                    color = t.muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                )
-                Link("จัดทางลัด") { go("profile") }
-            }
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                pins.forEach { key ->
-                    Box(
-                        modifier =
-                            Modifier.clip(RoundedCornerShape(11.dp))
-                                .background(t.surfaceRaised)
-                                .border(1.dp, t.border, RoundedCornerShape(11.dp))
-                                .clickable { go(key) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            titles.getValue(key),
-                            color = t.ink,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+        Box(Modifier.betaStaggeredItem(2 + upcoming.size, "today-pins")) {
+            TelemetryCard {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "ทางลัดของฉัน",
+                        color = t.muted,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Link("จัดทางลัด") { go("profile") }
+                }
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    pins.forEach { key ->
+                        val pinSrc = remember(key) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        val shape = RoundedCornerShape(BetaRadius.sm)
+                        Box(
+                            modifier =
+                                Modifier.heightIn(min = BetaTouchTarget.min)
+                                    .betaPressScale(pinSrc)
+                                    .clip(shape)
+                                    .background(t.surfaceRaised, shape)
+                                    .border(1.dp, t.border, shape)
+                                    .clickable(
+                                        interactionSource = pinSrc,
+                                        indication = null,
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        go(key)
+                                    }
+                                    .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                titles.getValue(key),
+                                color = t.ink,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
+                Text(
+                    "น้ำดื่มวันนี้ • " +
+                        (day.text("waterMl").takeIf { it.isNotBlank() }?.plus(" มล.")
+                            ?: "ยังไม่ได้บันทึก"),
+                    color = t.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            Text(
-                "น้ำดื่มวันนี้ • " +
-                    (day.text("waterMl").takeIf { it.isNotBlank() }?.plus(" มล.")
-                        ?: "ยังไม่ได้บันทึก"),
-                color = t.muted,
-                fontSize = 13.sp,
-            )
         }
     }
 }
@@ -451,33 +513,41 @@ fun LazyListScope.today(
 @Composable
 fun Timeline(e: Obj, click: () -> Unit) {
     val t = telemetry
-    val shape = RoundedCornerShape(14.dp)
+    val haptic = LocalHapticFeedback.current
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = RoundedCornerShape(BetaRadius.md)
     Row(
         Modifier.fillMaxWidth()
+            .heightIn(min = BetaTouchTarget.min)
+            .betaPressScale(source, pressedScale = 0.98f)
             .clip(shape)
             .background(t.surface, shape)
             .border(1.dp, t.borderSubtle, shape)
-            .clickable(onClick = click)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    click()
+                },
+            )
+            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.widthIn(min = 72.dp)) {
             Text(
                 e.text("startTime"),
-                color = t.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                color = BetaThemeTokens.semantic.accentText,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             )
-            Text(e.text("date").drop(5), color = t.muted, fontSize = 12.sp)
+            Text(e.text("date").drop(5), color = t.muted, style = MaterialTheme.typography.bodySmall)
         }
-        Box(Modifier.width(3.dp).height(36.dp).background(t.accent, RoundedCornerShape(3.dp)))
+        Box(Modifier.width(3.dp).height(36.dp).background(t.accent, RoundedCornerShape(BetaRadius.pill)))
         Text(
             e.text("title"),
-            Modifier.weight(1f).padding(start = 14.dp),
+            Modifier.weight(1f).padding(start = BetaSpacing.md),
             color = t.ink,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }

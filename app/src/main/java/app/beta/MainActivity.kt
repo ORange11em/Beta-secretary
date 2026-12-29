@@ -262,6 +262,7 @@ fun Portrait(page: String, slot: Int, size: Int) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Beta(d: Desk) {
     val context = LocalContext.current
@@ -590,48 +591,81 @@ fun Beta(d: Desk) {
                                                 filter.select(model.money)
                                             }
                                     }
-                                LazyColumn(
-                                    Modifier.fillMaxSize(),
-                                    list,
-                                    contentPadding =
-                                        if (page == "plan")
-                                            PaddingValues(12.dp, 8.dp, 12.dp, 28.dp)
-                                        else PaddingValues(16.dp, 8.dp, 16.dp, 28.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    when (page) {
-                                        "today" -> today(d, b, prefs, now, pageSlot, go, model)
-                                        "plan" -> planner(d, b, now, planDate, model)
-                                        "finance" ->
-                                            finance(d, b, now, moneyPrefs, model, filter, balance)
-                                        "care" -> care(d, b, prefs, now, go)
-                                        "backup" -> item("backup") { BackupScreen(d, b, go) }
-                                        "profile" -> item("settings") { Profile(d, prefs, go) }
-                                        "chat" -> {
-                                            item("chat") {
-                                                Chat(
-                                                    d,
-                                                    b,
-                                                    prefs,
-                                                    now,
-                                                    nav.previousBackStackEntry?.destination?.route
-                                                        ?: "today",
-                                                    pageSlot,
-                                                    model,
-                                                )
+                                var refreshing by remember { mutableStateOf(false) }
+                                val refreshScope = rememberCoroutineScope()
+                                val pullState =
+                                    androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+                                @OptIn(ExperimentalMaterial3Api::class)
+                                androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                                    isRefreshing = refreshing,
+                                    onRefresh = {
+                                        if (!refreshing) {
+                                            haptic.performHapticFeedback(
+                                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                            )
+                                            refreshing = true
+                                            d.refresh()
+                                            refreshScope.launch {
+                                                delay(BetaMotionDuration.long.toLong())
+                                                refreshing = false
                                             }
-                                            chatAgenda(model, now, d, go)
                                         }
-                                        "closet" ->
-                                            items(titles.keys.toList(), key = { it }) { key ->
-                                                Tag(titles.getValue(key))
-                                                Row(
-                                                    Modifier.horizontalScroll(rememberScrollState())
-                                                ) {
-                                                    repeat(5) { Portrait(key, it, 92) }
+                                    },
+                                    state = pullState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    indicator = {
+                                        androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                                            state = pullState,
+                                            isRefreshing = refreshing,
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                            containerColor = t.surfaceRaised,
+                                            color = t.accent,
+                                        )
+                                    },
+                                ) {
+                                    LazyColumn(
+                                        Modifier.fillMaxSize(),
+                                        list,
+                                        contentPadding =
+                                            if (page == "plan")
+                                                PaddingValues(12.dp, 8.dp, 12.dp, 28.dp)
+                                            else PaddingValues(16.dp, 8.dp, 16.dp, 28.dp),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        when (page) {
+                                            "today" -> today(d, b, prefs, now, pageSlot, go, model)
+                                            "plan" -> planner(d, b, now, planDate, model)
+                                            "finance" ->
+                                                finance(d, b, now, moneyPrefs, model, filter, balance)
+                                            "care" -> care(d, b, prefs, now, go)
+                                            "backup" -> item("backup") { BackupScreen(d, b, go) }
+                                            "profile" -> item("settings") { Profile(d, prefs, go) }
+                                            "chat" -> {
+                                                item("chat") {
+                                                    Chat(
+                                                        d,
+                                                        b,
+                                                        prefs,
+                                                        now,
+                                                        nav.previousBackStackEntry?.destination?.route
+                                                            ?: "today",
+                                                        pageSlot,
+                                                        model,
+                                                    )
                                                 }
+                                                chatAgenda(model, now, d, go)
                                             }
-                                        else -> module(page, d, b, prefs, now, go, pageSlot)
+                                            "closet" ->
+                                                items(titles.keys.toList(), key = { it }) { key ->
+                                                    Tag(titles.getValue(key))
+                                                    Row(
+                                                        Modifier.horizontalScroll(rememberScrollState())
+                                                    ) {
+                                                        repeat(5) { Portrait(key, it, 92) }
+                                                    }
+                                                }
+                                            else -> module(page, d, b, prefs, now, go, pageSlot)
+                                        }
                                     }
                                 }
                             }
