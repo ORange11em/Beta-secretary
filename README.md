@@ -1,57 +1,170 @@
-# เบต้า • สมุดนัดส่วนตัว
+# เบต้า • สมุดนัดส่วนตัว (Beta Secretary)
 
-Android รุ่นพัฒนา 0.3-dev เขียนด้วย Kotlin และ Jetpack Compose เก็บข้อมูลใน Room ใช้งานออฟไลน์ได้ ติดตั้งแยกจาก Orange Fit ใช้ Android 8 ขึ้นไป APK แบบ Debug ใช้ลายเซ็นพัฒนา มีสิทธิ์ INTERNET เพื่อจับคู่กับบริการเสริมที่ผู้ใช้เลือกเอง
+![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![Storage](https://img.shields.io/badge/Offline--First-Room%20%2B%20AES%20Backup-157A34)
+![Version](https://img.shields.io/badge/Version-0.3--dev-D92B11)
 
-[สถานะและข้อจำกัด](docs/STATUS.md) · [คู่มือย้ายข้อมูล / Migration guide](docs/migration.md) · [สัญญา JSON](docs/backup.schema.json) · [ตาราง 6 หน้า](docs/features.md) · [แนวออกแบบ](docs/design.md) · [ภาพรวม 75 ลุค](docs/looks.jpg) · [ชิบิหลังบันทึก](docs/chibi.jpg) · [รายการลุค](app/src/main/assets/beta_manifest.json)
+แอปผู้ช่วยและสมุดบันทึกส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) ออกแบบด้วยระบบ **Telemetry UI + Material 3 + 60fps Motion System** ที่รองรับทั้งโหมดมืด/สว่าง, Dynamic Color, ฟอนต์ 200%, Reduce Motion และ TalkBack
 
-<img src="docs/screens/welcome.png" width="220" alt="เบต้าและตัวเลือกเริ่มต้น"> <img src="docs/screens/light360.png" width="220" alt="หน้าวันนี้บนจอเล็ก"> <img src="docs/screens/dark360.png" width="220" alt="สมุดนัดโหมดมืด">
+[สถานะและข้อจำกัด](docs/STATUS.md) · [คู่มือย้ายข้อมูล](docs/migration.md) · [การเชื่อมต่อ AI & Push](docs/services.md) · [แนวออกแบบ](docs/design.md) · [ตารางฟีเจอร์](docs/features.md) · [สัญญา JSON](docs/backup.schema.json) · [ภาพรวม 75 ลุค](docs/looks.jpg) · [ชิบิหลังบันทึก](docs/chibi.jpg)
 
-## ทดลอง
+---
 
-1. เริ่มด้วยสมุดเปล่าหรือเลือกสำเนาสำรองผ่านตัวเลือกไฟล์ของ Android ห้ามลบต้นฉบับจนกว่าจะตรวจยอดครบ ใช้ข้อมูลจำลองในรุ่นพัฒนาก่อน
-2. แตะเบต้า ลองพิมพ์ “ดื่มน้ำไป 2 ขวด ขวดละ 600 มล.” ยืนยัน แล้วพิมพ์ “จริง ๆ ขวดละ 500” ตรวจยอดและลองย้อนกลับ
-3. ลอง “พรุ่งนี้เก้าโมงเตือนจ่ายค่าเน็ต 599 บาท” เพื่อตั้งนัด หรือ “จ่ายค่าเน็ตแล้ว 599 บาท” เพื่อเสนอรายจ่าย ไม่มีการหักบัญชีธนาคาร ใช้เมนูวางแผนตรวจสิทธิ์แจ้งเตือนก่อนพึ่งพาการปลุก
-4. เปิดเฟืองเพื่อปรับธีม เลือกทางลัด ประวัติคำสั่ง หรือส่งออก เลือกรหัสผ่านเพื่อป้องกันการอ่านข้อมูล หรือเว้นว่างเพื่อใช้ JSON ธรรมดา
+## ภาพตัวอย่างหน้าจอ
 
-## ทดลอง AI และ Push ใน 0.3-dev
+<p align="center">
+  <img src="docs/screens/welcome.png" width="180" alt="หน้าต้อนรับเบต้า" />
+  <img src="docs/screens/light360.png" width="180" alt="หน้าวันนี้โหมดสว่าง จอเล็ก 360dp" />
+  <img src="docs/screens/dark360.png" width="180" alt="หน้าวันนี้โหมดมืด จอเล็ก 360dp" />
+  <img src="docs/screens/plan.png" width="180" alt="หน้าวางแผนและปฏิทิน" />
+</p>
+<p align="center">
+  <img src="docs/screens/workout.png" width="180" alt="หน้าฝึกและโค้ชออกกำลังกาย" />
+  <img src="docs/screens/food.png" width="180" alt="หน้าบันทึกและสแกนอาหาร" />
+  <img src="docs/screens/finance.png" width="180" alt="หน้าการเงินและรายรับรายจ่าย" />
+  <img src="docs/screens/chat.png" width="180" alt="หน้าคุยกับเบต้า" />
+</p>
 
-- เปิดแชต พิมพ์ “ช่วยวางแผนงาน” แล้วกด **ถาม AI ในเครื่อง** ปุ่ม **ส่ง** ยังคงใช้คำสั่งสมุดตามปกติ สำหรับอาหารให้กรอก “ไข่ต้ม” แล้วเลือก **ประเมินอาหารในเครื่อง** ตรวจหน่วยก่อนใช้
-- โมเดลขนาดเล็กในแอปจำแนกหัวข้อและเลือกคำตอบที่เตรียมไว้ ตอบได้จำกัด ไม่มีการเขียนรายการจากคำตอบ AI
-- เปิดโปรไฟล์ → AI และ Push เมื่อมีเซิร์ฟเวอร์ที่เชื่อถือได้ กรอกที่อยู่ HTTPS กับรหัสครั้งเดียว แล้วเปิดบริการทีละรายการ เปิดรับ Push เมื่อพร้อมอนุญาตการแจ้งเตือน อ่าน [การเชื่อมต่อและวิธีทดสอบเซิร์ฟเวอร์](docs/services.md) ก่อนใช้
-- ไม่มี URL หรือกุญแจบริการที่ตั้งไว้ล่วงหน้า การทดสอบใน Cloud ใช้เซิร์ฟเวอร์ชั่วคราวแบบส่วนตัว โทรศัพท์ภายนอกจะใช้ AI ในเครื่องและการเตือนในเครื่องได้ทันที ส่วน AI ผ่านเครือข่ายและ Push ต้องจับคู่ก่อน
-- หน้าวางแผนแตะ **เพิ่มงานหรือนัด** หรือ **ตั้งปลุกครั้งเดียวหรือซ้ำ** เพื่อเปิดแบบฟอร์ม ระบบเตรียมตารางและเรียงรายการนอกเธรดแสดงผล ดูผลการวัดและข้อจำกัดใน [บันทึกการตรวจ](docs/STATUS.md)
+---
 
-## เพิ่มใน 0.2-dev
+## ฟีเจอร์หลัก
 
-- ไปที่ดูแลตัวเอง → ฝึก → Femboy เลือกโปรแกรมของวันหรือเปลี่ยนเฉพาะวันนี้ ระดับปานกลางใช้แรงต้านสามเซตหรือคาร์ดิโอห้ารอบ พักได้ทุกเมื่อ ปุ่มเสียงใช้เสียงภาษาไทยแบบออฟไลน์ที่ติดตั้งไว้ในเครื่อง
-- ลองถาม “สรุปสัปดาห์” หรือ “ตารางพรุ่งนี้” และลองร่าง “เดินแล้ว 3000 ก้าว” หรือ “กินแล้ว ข้าวต้ม 250 kcal” เมนูอาหารมีชุดอาหารและยอดประมาณจากส่วนที่ระบุ จำนวนที่แสดงไม่ใช่คำแนะนำทางการแพทย์
-- การเงินแก้ไขรายการได้หลังแตะรายละเอียด เลือกช่วงวัน กรอง ค้นหา อ่านตัวเลขจากรูปในเครื่อง และเปิดทดลองอ่านภาษาไทยแยกได้ ตรวจยอดกับรูปต้นฉบับทุกครั้ง
-- การนำเข้าเลือกข้อยกเว้นรายวันและราย ID ได้ อ่านคู่มือก่อนเลือกแทนที่ ข้อมูลรวมทั้งรูปย่อต้องพอดีกับข้อจำกัดสมุด 4 MiB
+### 1. วันนี้ & ผู้ช่วยเบต้า (`Today` & `Chat`)
+- **สั่งงานด้วยภาษาไทยแบบออฟไลน์:** พิมพ์คำสั่งธรรมชาติ เช่น *“ดื่มน้ำไป 2 ขวด ขวดละ 600 มล.”*, *“พรุ่งนี้เก้าโมงเตือนจ่ายค่าเน็ต 599 บาท”*, *“จ่ายค่าเน็ตแล้ว 599 บาท”*, *“เดินแล้ว 3000 ก้าว”*, *“กินแล้ว ข้าวต้ม 250 kcal”* หรือถาม *“สรุปสัปดาห์”*
+- **ปลอดภัยทุกการแก้ไข:** การเงินและการเปลี่ยนนัดจะแสดงหน้าต่างให้ตรวจและยืนยันก่อนบันทึกเสมอ พร้อมปุ่ม **ย้อนกลับ (Undo)**
+- **AI ในเครื่อง & เซิร์ฟเวอร์ทางเลือก:** ใช้งาน **ถาม AI ในเครื่อง** และ **ประเมินอาหารในเครื่อง** ได้ทันทีโดยไม่ใช้อินเทอร์เน็ต (ไม่มีการเขียนข้อมูลทับสมุดอัตโนมัติ) หรือจับคู่เซิร์ฟเวอร์ HTTPS ส่วนตัวเพื่อใช้บริการ AI ผ่านเครือข่ายและรับ Push แบบขอสิทธิ์ทีละบริการ
+- **เบต้า 75 ลุค + ชิบิ:** ภาพตัวละครปรับตามหน้าจอและช่วงเวลา 5 ช่วงในวัน (เช้า • ทำงาน • เย็น • พัก • กลางคืน) เปิดดูครบทุกลุคได้ใน **ตู้เสื้อผ้า** ([รายการลุค](app/src/main/assets/beta_manifest.json))
 
-## Build
+### 2. วางแผน นัดหมาย และนาฬิกาปลุก (`Plan`)
+- ปฏิทินรายสัปดาห์พร้อมแถบเลือกวันแบบลื่นไหล เปลี่ยนสัปดาห์ด้วยแอนิเมชัน slide + fade
+- รายการนัดรองรับการปัด (**Swipe** ขวาเพื่อติ๊กเสร็จพร้อมเส้นขีดฆ่าและ confetti เมื่อจบงานสุดท้ายของวัน / ปัดซ้ายเพื่อลบ) และวงแหวนนับถอยหลังสำหรับนัดที่ใกล้ถึงเวลา
+- ตั้งปลุกครั้งเดียวหรือซ้ำรายสัปดาห์ พร้อมโหมด **นาฬิกาข้างเตียง (Bedside Clock)**
 
-ใช้ JDK 17, Android SDK 35, build-tools 34.0.0, Gradle Wrapper 8.10.2, AGP 8.7.3, Kotlin และ Compose Compiler 2.0.21, Compose BOM 2024.12.01, Room 2.6.1 และ KSP 2.0.21-1.0.28 ดูเวอร์ชันอื่นใน app/build.gradle.kts ตั้ง ANDROID_HOME และ JAVA_HOME ให้ชี้ไปยังเครื่องมือของเครื่องที่ใช้ จากรากรีโป
+### 3. การเงิน (`Finance`)
+- สรุปรับ–จ่าย–คงเหลือ กรองตามช่วงวัน หมวดหมู่ หรือคำค้นหา และแตะรายการเพื่อขยายรายละเอียดหรือแก้ไขได้ทันที
+- **สแกนสลิป/ใบเสร็จในเครื่อง:** อ่านตัวเลขยอดเงินจากรูปด้วย ML Kit ออฟไลน์ (และเปิดตัวเลือกทดลองอ่านภาษาไทยแยกได้) *ไม่มีการเชื่อมต่อหรือหักบัญชีธนาคาร*
+
+### 4. ดูแลตัวเอง 7 โมดูล (`Care Hub`)
+| โมดูล | ความสามารถ |
+|---|---|
+| **ฝึก (`workout`)** | โหมดโค้ชทั่วไป / `Femboy` / พัก • ตารางแรงต้านและคาร์ดิโอ • **Live Workout Sheet** พร้อมตัวจับเวลาวงกลมและเสียงนำภาษาไทย (TTS) ออฟไลน์ |
+| **อาหาร (`food`)** | ถ่ายรูปอาหารหรือฉลาก 7-11 วิเคราะห์ด้วย **Gemini Vision** (คีย์เข้ารหัสใน Android Keystore) หรืออ่านฉลากออฟไลน์ + ชุดเมนูประจำและสรุป Energy / Protein / Sodium *(ค่าประมาณไม่ใช่คำแนะนำทางการแพทย์)* |
+| **น้ำดื่ม (`water`)** | บันทึกปริมาณน้ำพร้อมปุ่มด่วน, แถบความคืบหน้า และเอฟเฟกต์ฉลองทุกหลักลิตร |
+| **เช็กอิน (`checkin`)** | บันทึกอารมณ์และเช็กลิสต์นิสัยประจำวัน 4 ข้อ |
+| **การนอน (`sleep`)** | จับเวลาการนอนสด (Live Sleep Session) หรือบันทึกเวลาเข้านอน–ตื่นนอนและคุณภาพการนอนย้อนหลัง |
+| **สุขภาพ (`health`)** | บันทึกจำนวนก้าว เช็กท่านั่ง/ท่านอน และตั้งเตือนเปลี่ยนท่าใน 30 นาที |
+| **ความก้าวหน้า (`progress`)** | บันทึกสัดส่วน (น้ำหนัก/เอว/สะโพก) เก็บรูปเทียบในเครื่อง และทบทวนแนวโน้ม 7 วันเทียบสัปดาห์ก่อน |
+
+### 5. ความเป็นส่วนตัวและสำรองข้อมูล (`Profile` & `Backup`)
+- เก็บข้อมูลทั้งหมดในเครื่อง ไม่ต้องสร้างบัญชี แยกการติดตั้งจาก Orange Fit
+- ส่งออกได้ทั้ง **JSON ธรรมดา** และ **ไฟล์เข้ารหัส AES (`.beta`)** เมื่อกำหนดรหัสผ่านอย่างน้อย 10 ตัวอักษร เลือกแยกได้ว่าจะรวมรูปย่อหรือประวัติคำสั่งหรือไม่
+- นำเข้าพร้อมหน้าตัวอย่างตรวจยอด เลือกแก้ข้อขัดแย้ง (conflict) รายวัน/ราย ID ได้ และมีจุดกู้คืนก่อนการนำเข้าล่าสุด *(ขนาดข้อมูลรวมรูปย่ออยู่ภายใต้ข้อจำกัดสมุด 4 MiB)*
+
+---
+
+## Design System & Motion System
+
+- **Theme & Color ([`BetaTheme.kt`](app/src/main/java/app/beta/ui/theme/BetaTheme.kt)):** รองรับ **Material 3 Dynamic Color** (Android 12+ ปิด/เปิดได้ในโปรไฟล์) และ Fallback Palette โหมดมืด/สว่างที่ผ่านมาตรฐานคอนทราสต์ **WCAG AA (≥ 4.5:1)** พร้อมสลับธีมด้วยแอนิเมชัน **Circular Reveal** จากจุดที่แตะ
+- **Thai-Safe Typography:** ใช้ฟอนต์ `Noto Sans Thai` ครบทั้ง 15 ระดับ พร้อม `lineHeight ≥ 1.5x` และ `includeFontPadding = true` เพื่อไม่ให้สระบน–ล่างและวรรณยุกต์ภาษาไทยโดนตัด
+- **Unified Components ([`BetaComponents.kt`](app/src/main/java/app/beta/ui/components/BetaComponents.kt)):** ระยะห่างระบบ `4/8dp`, มุมโค้ง `12–28dp`, พื้นที่กดทุกจุด `≥ 48dp`, Skeleton Shimmer แทน Spinner, Empty State และ Error Shake พร้อมปุ่ม Retry
+- **60fps Motion & Accessibility ([`BetaMotion.kt`](app/src/main/java/app/beta/ui/motion/BetaMotion.kt)):**
+  - Duration tokens (`150 / 250 / 400 / 500ms`), Emphasized Easing, Tactile Spring (`dampingRatio 0.75–0.85`)
+  - อ่านค่าแอนิเมชันต่อเนื่องใน draw/layer phase (`graphicsLayer`, `drawBehind`, `Canvas`) เพื่อลด recomposition ให้เป็นศูนย์
+  - รองรับ **Reduce Motion** ของระบบ (ลดแอนิเมชันเหลือ fade 100ms และหยุด loop ต่อเนื่อง), ขนาดฟอนต์ **200%**, จอเล็ก **360dp**, แท็บเล็ต **≥ 600dp** และ **TalkBack** (`contentDescription` ครบทุกปุ่มไอคอน)
+
+---
+
+## ลองใช้งานเบื้องต้น
+
+1. **เริ่มต้นใช้งาน:** เลือก **เริ่มด้วยสมุดเปล่า** หรือนำเข้าไฟล์สำรองผ่านตัวเลือกไฟล์ของ Android *(เก็บไฟล์ต้นฉบับไว้จนกว่าจะตรวจยอดครบ)*
+2. **ลองคุยกับเบต้า:** แตะรูปเบต้า พิมพ์ *“ดื่มน้ำไป 2 ขวด ขวดละ 600 มล.”* กดยืนยัน แล้วลองแก้ด้วย *“จริง ๆ ขวดละ 500”* พร้อมทดสอบปุ่ม **ย้อนกลับ**
+3. **ลอง AI ในเครื่อง:** ในหน้าแชตพิมพ์ *“ช่วยวางแผนงาน”* แล้วกด **ถาม AI ในเครื่อง** หรือในหน้าอาหารกรอก *“ไข่ต้ม”* แล้วกด **ประเมินอาหารในเครื่อง**
+4. **ตั้งค่าเพิ่มเติม:** เปิดไอคอนเฟือง (**โปรไฟล์**) เพื่อสลับธีม (มืด / สว่าง / ระบบ), เปิด–ปิด Material You, จัดทางลัด, ใส่ Gemini API Key สำหรับสแกนอาหาร, จับคู่เซิร์ฟเวอร์ AI & Push ([อ่านวิธีตั้งค่า](docs/services.md)) หรือสำรองข้อมูล
+
+---
+
+## การ Build และทดสอบ
+
+### เครื่องมือที่ใช้
+- **JDK 17**, **Android SDK 35**, **Build-Tools 34.0.0**, **Gradle Wrapper 8.10.2**
+- **AGP 8.7.3**, **Kotlin & Compose Compiler 2.0.21**, **Compose BOM 2024.12.01**, **Room 2.6.1**, **KSP 2.0.21-1.0.28** *(ดูรายการ dependency ทั้งหมดใน [`app/build.gradle.kts`](app/build.gradle.kts))*
+
+### คำสั่ง Build & Unit / UI QA Tests
+ตั้งค่า `ANDROID_HOME` และ `JAVA_HOME` แล้วรันจากรากรีโป:
 
 ```sh
+# Build Debug APK และรัน Unit Tests + Robolectric UI/QA Tests (รวม WCAG AA, 360dp/200% font, Tablet, Reduce Motion)
+./gradlew testDebugUnitTest assembleDebug
+
+# ชุดตรวจเต็มรูปแบบ (AndroidTest, Lint, Benchmark)
 ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug assembleBenchmark
+
+# สคริปต์ตรวจโครงสร้างบิลด์และชุดภาพตัวละคร (ต้องใช้ Python 3 + jsonschema และ ImageMagick 6 สำหรับ check_looks.py)
 python3 tools/check_build.py
 python3 tools/check_looks.py
 ```
 
-การตรวจ APK ใช้ Python 3 และ jsonschema คำสั่งภาพต้องมี ImageMagick 6 และสร้าง docs/looks.jpg กับ docs/chibi.jpg ใหม่ ทดสอบ Android บนเครื่องจำลองที่แยกจากงานจริงเท่านั้น ชุดหน้าจอจะเขียนข้อมูลสมมติและบันทึกภาพในพื้นที่แอป
+### ทดสอบบน Android Emulator (แยกจากข้อมูลจริง)
+> ชุดทดสอบหน้าจอจะสร้างข้อมูลสมมติและบันทึกภาพไว้ในพื้นที่ของแอป
 
 ```sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e syntheticScreens true -e widths 360 app.beta.secretary.dev.test/androidx.test.runner.AndroidJUnitRunner
+
+# ทดสอบ Layout บนความกว้าง 360dp (ตัด -e widths 360 เพื่อกวาด 320/360/412/600 dp)
+adb shell am instrument -w -e syntheticScreens true -e widths 360 \
+  app.beta.secretary.dev.test/androidx.test.runner.AndroidJUnitRunner
+
+# ทดสอบเฉพาะ Room Database & Migration (v1 -> v2)
+adb shell am instrument -w -e class app.beta.StorageTest \
+  app.beta.secretary.dev.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-ตัดตัวเลือก `-e widths 360` เพื่อกวาด 320/360/412/600 dp เลือก `-e class app.beta.StorageTest` แทนตัวเลือกจับภาพหากต้องการเฉพาะทดสอบฐานข้อมูล สคริปต์จะไม่ขอเปิดแอปเดิมหรืออ่านไฟล์ส่วนตัว
+---
 
-## โครงสร้าง
+## โครงสร้างโปรเจกต์
 
-- app/src/main/java/app/beta มี MainActivity และหน้าจอ Notebook, Planning, Care, Media
-- Desk คุมสถานะ UI, Journal ทำธุรกรรม, Backup แปลงและตรวจข้อมูล, Assistant ตีความคำสั่งไทย, Reminders ตั้งการเตือนในเครื่อง
-- app/src/test/resources/legacy.json เป็นข้อมูลสมมติที่รันผ่านตัวส่งออกเดิมในบริบทจำลอง ไม่มีข้อมูลผู้ใช้จริง
-- app/schemas เป็น schema ที่ KSP สร้าง ส่วน app/src/androidTest จำลองฐานรุ่น 1 แล้วทดสอบ Room migration ไป 2
-- ห้ามเผยแพร่ APK ทดสอบเป็นรุ่นจริง ต้องยืนยัน applicationId ถาวร กุญแจเซ็น และ versionCode ก่อน ไม่รวมกุญแจหรือข้อมูลระบบหลังบ้าน
+```text
+app/src/main/java/app/beta/
+├── MainActivity.kt         # App Shell, SplashScreen, NavHost, BottomBar / NavigationRail, Closet
+├── Notebook.kt             # Welcome/Onboarding, Today, Chat, Profile, Backup & Restore
+├── Planning.kt             # Calendar, Tasks/Events (Swipe), Alarms, Bedside Clock, Finance
+├── Care.kt                 # Care Hub และ 7 โมดูลดูแลตัวเอง (workout/food/water/checkin/sleep/health/progress)
+├── CoachUi.kt              # MoveCard, LiveWorkoutSheet, FoodScannerCard, MealSets
+├── MoneyForm.kt            # ฟอร์มเพิ่ม/แก้ไขรายการการเงิน
+├── Media.kt                # PhotoPicker, Receipt OCR (ML Kit), Gallery
+├── Services.kt             # GeminiVisionSettings, AI & Push Server Pairing, PushInbox
+├── TelemetryUi.kt          # BetaHeroCard, TelemetryCard, LiveBadge, TrackProgress, CircularTelemetryTimer
+├── ui/
+│   ├── theme/BetaTheme.kt          # Material 3 Dynamic Color, WCAG AA palettes, Thai Typography, Spacing/Radius/Touch tokens
+│   ├── components/BetaComponents.kt # Shared M3 components (Button, Card, TextField, Chip, Sheet, Dialog, Snackbar, Empty, Skeleton)
+│   └── motion/BetaMotion.kt        # Motion tokens, Reduce Motion specs, GPU modifiers & animation primitives
+├── Desk.kt                 # ViewModel & UI state orchestration
+├── Journal.kt              # Room database & atomic transactions
+├── ReadModel.kt            # Derived read projections สำหรับหน้าจอ
+├── Backup.kt               # JSON / AES export, import preview & conflict merge
+├── Assistant.kt / ThaiModel.kt / ThaiReader.kt  # ตัวตีความคำสั่งภาษาไทยและ AI ออฟไลน์
+├── Coach.kt / FoodVision.kt / Gateway.kt / PushService.kt / Reminders.kt
+└── Looks.kt / Chibi.kt / FrameRun.kt
+
+app/src/test/java/app/beta/
+├── MotionTokensTest.kt     # ตรวจ Duration/Spring/Easing, Reduce Motion, Thai >= 1.5x, >= 48dp และ WCAG AA contrast
+├── Phase4QaRenderTest.kt   # Robolectric QA render (Light 360dp 200% font + Dark 840dp Tablet + TalkBack)
+├── RenderScreensTest.kt    # เรนเดอร์ภาพหน้าจอหลักด้วย Robolectric Native Graphics
+└── AssistantTest.kt, BackupTest.kt, ConsentTest.kt, FoodVisionTest.kt, IntegrityTest.kt, ReadModelTest.kt, UpgradeTest.kt
+
+docs/                       # เอกสารออกแบบ, คู่มือย้ายข้อมูล, JSON schema, สถานะ และภาพหน้าจอ
+server/                     # ตัวอย่างเซิร์ฟเวอร์เสริมสำหรับ AI & Push
+tools/                      # สคริปต์ตรวจ APK และภาพตัวละคร
+```
+
+---
+
+## หมายเหตุรุ่นพัฒนา (`0.3-dev`)
+
+- APK แบบ Debug ใช้ลายเซ็นพัฒนาและ `applicationId = app.beta.secretary.dev` — **ห้ามเผยแพร่เป็นรุ่นจริง** ก่อนยืนยัน `applicationId` ถาวร, กุญแจเซ็น และ `versionCode`
+- แอปมีสิทธิ์ `INTERNET` เพื่อใช้เฉพาะเมื่อผู้ใช้ตั้งค่า Gemini API Key หรือจับคู่เซิร์ฟเวอร์ AI/Push ด้วยตนเองเท่านั้น ไม่มี URL หรือ API Key ฝังไว้ล่วงหน้า
+- ไฟล์ [`app/src/test/resources/legacy.json`](app/src/test/resources/legacy.json) เป็นข้อมูลสมมติสำหรับทดสอบเท่านั้น ไม่มีข้อมูลผู้ใช้จริง
+- `app/schemas/` เก็บ Room schema ที่ KSP สร้าง และ `app/src/androidTest/` มีชุดทดสอบ migration จากฐานข้อมูลรุ่น 1 ไปรุ่น 2
