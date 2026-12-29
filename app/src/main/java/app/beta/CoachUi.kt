@@ -893,7 +893,15 @@ private tailrec fun Context.findActivity(): Activity? =
 @Composable
 fun MealSets(n: Obj, save: (Obj) -> Unit) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     var open by rememberSaveable { mutableStateOf(false) }
+    val arrowRot by
+        animateFloatAsState(
+            targetValue = if (open) 180f else 0f,
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+            label = "mealSetArrow",
+        )
     fun update(key: String, value: JsonElement) = save(n.change(key to value))
     @Composable
     fun options(key: String, labels: Map<String, String>) {
@@ -907,39 +915,69 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
         val flags = n.obj(key)
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
             labels.forEach { (id, name) ->
                 val on = flags.text(id) == "true"
-                Box(
+                val src = remember(id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val bg by
+                    animateColorAsState(
+                        targetValue = if (on) t.limeSoft else t.surfaceRaised,
+                        animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                        label = "mealFlagBg",
+                    )
+                Row(
                     modifier =
-                        Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (on) t.limeSoft else t.surfaceRaised)
+                        Modifier.heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(src)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .background(bg)
                             .border(
                                 1.dp,
-                                if (on) t.lime.copy(alpha = 0.6f) else t.border,
-                                RoundedCornerShape(10.dp),
+                                if (on) t.lime.copy(alpha = 0.65f) else t.border,
+                                RoundedCornerShape(BetaRadius.sm),
                             )
-                            .clickable { update(key, flags.change(id to JsonPrimitive(!on))) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clickable(interactionSource = src, indication = null) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                update(key, flags.change(id to JsonPrimitive(!on)))
+                            }
+                            .padding(horizontal = BetaSpacing.sm + 2.dp, vertical = BetaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (on) {
+                        BetaAnimatedCheckmark(
+                            checked = true,
+                            size = 16.dp,
+                            color = t.lime,
+                            strokeWidth = 2.2.dp,
+                        )
+                    } else {
+                        Text("＋", color = t.muted, style = MaterialTheme.typography.labelMedium)
+                    }
                     Text(
-                        (if (on) "✓ " else "＋ ") + name,
+                        name,
                         color = if (on) t.lime else t.ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }
         }
     }
-    TelemetryCard(padding = PaddingValues(14.dp)) {
+    TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
+        padding = PaddingValues(14.dp),
+    ) {
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { open = !open }
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        open = !open
+                    }
                     .padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -947,15 +985,23 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
             Text(
                 if (open) "ย่อชุดอาหาร" else "เลือกชุดมื้อกลางวันและเย็น",
                 color = t.ink,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
             )
-            Text(if (open) "▲" else "▼", color = t.muted, fontSize = 12.sp)
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (open) "ย่อชุดอาหาร" else "ขยายชุดอาหาร",
+                tint = t.muted,
+                modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRot },
+            )
         }
-        AnimatedVisibility(visible = open) {
+        AnimatedVisibility(
+            visible = open,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
             ) {
                 Tag("มื้อกลางวัน • แตะอีกครั้งเพื่อเอาออก")
                 options("noodle", noodles.mapValues { it.value.label })
@@ -969,7 +1015,11 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                 Link((if (bloated) "✓ " else "") + "รู้สึกบวมหลังอาหาร") {
                     update("sodiumBloated", JsonPrimitive(!bloated))
                 }
-                if (bloated)
+                AnimatedVisibility(
+                    visible = bloated,
+                    enter = BetaTransitions.panelEnter(reduceMotion),
+                    exit = BetaTransitions.panelExit(reduceMotion),
+                ) {
                     flags(
                         "recovery",
                         mapOf(
@@ -978,6 +1028,7 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                             "recSteps" to "เดินเบา ๆ",
                         ),
                     )
+                }
             }
         }
     }

@@ -860,11 +860,16 @@ internal fun FoodScannerCard(
     onClearScan: () -> Unit,
 ) {
     val t = telemetry
+    val sem = BetaThemeTokens.semantic
+    val reduceMotion = BetaThemeTokens.reduceMotion
+
     TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
         accentBorder =
             when {
                 scannedResult != null -> t.lime.copy(alpha = 0.7f)
                 scanning -> t.accent
+                scanError.isNotBlank() -> sem.error.copy(alpha = 0.6f)
                 else -> null
             },
         padding = PaddingValues(14.dp),
@@ -885,16 +890,7 @@ internal fun FoodScannerCard(
                 color = if (hasGeminiKey || mode == ScanMode.LABEL) t.lime else t.accent,
             )
             if (!hasGeminiKey) {
-                Text(
-                    "ตั้งค่า Key",
-                    color = if (t.dark) Color(0xFFFF8A75) else t.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenGeminiSettings)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Link("ตั้งค่า Key", onOpenGeminiSettings)
             }
         }
 
@@ -916,108 +912,110 @@ internal fun FoodScannerCard(
                         "ถ่ายตารางข้อมูลโภชนาการหลังซอง 7-11 อ่านพลังงาน โปรตีน โซเดียม ออฟไลน์ในเครื่องทันที"
             },
             color = t.muted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onTakePhoto,
-                enabled = !scanning,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(13.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = t.accent,
-                        contentColor = t.onAccent,
-                    ),
-            ) {
-                Text("เปิดกล้องถ่ายสด", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm)) {
+            Box(Modifier.weight(1f)) {
+                BetaPrimaryButton(
+                    label = "เปิดกล้องถ่ายสด",
+                    onClick = onTakePhoto,
+                    enabled = !scanning,
+                )
             }
-            OutlinedButton(
-                onClick = onPickPhoto,
-                enabled = !scanning,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, t.border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
-            ) {
-                Text("เลือกรูป", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.weight(1f)) {
+                BetaOutlinedButton(
+                    label = "เลือกรูป",
+                    onClick = onPickPhoto,
+                    enabled = !scanning,
+                )
             }
         }
 
-        if (scanning) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
-                    color = t.accent,
-                    trackColor = t.surfaceRaised,
-                )
+        AnimatedVisibility(
+            visible = scanning,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                BetaSkeletonBox(modifier = Modifier.fillMaxWidth(), height = 84.dp, radius = BetaRadius.sm)
+                BetaSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f), height = 16.dp)
                 Text(
                     if (mode == ScanMode.LABEL && !hasGeminiKey) "กำลังอ่านฉลาก 7-11 ในเครื่อง..."
                     else "กำลังวิเคราะห์ภาพด้วย Gemini Vision...",
                     color = t.muted,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
 
-        if (scannedResult != null) {
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(t.limeSoft)
-                        .border(1.dp, t.lime.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        AnimatedVisibility(
+            visible = scannedResult != null,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
+            scannedResult?.let { res ->
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .background(t.limeSoft)
+                            .border(1.dp, t.lime.copy(alpha = 0.5f), RoundedCornerShape(BetaRadius.sm))
+                            .padding(BetaSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
                 ) {
-                    Text(
-                        "✓ เติมค่าอัตโนมัติแล้ว • ${scannedResult.name}",
-                        color = t.ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "ล้าง",
-                        color = t.muted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable(onClick = onClearScan).padding(4.dp),
-                    )
-                }
-                if (scannedJpeg != null) Photo(scannedJpeg, scannedResult.name)
-                if (scanNotice.isNotBlank()) {
-                    Text(scanNotice, color = t.lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-                if (scannedResult.note.isNotBlank()) {
-                    Text(scannedResult.note, color = t.muted, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "✓ เติมค่าอัตโนมัติแล้ว • ${res.name}",
+                            color = t.ink,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Link("ล้าง", onClearScan)
+                    }
+                    if (scannedJpeg != null) Photo(scannedJpeg, res.name)
+                    if (scanNotice.isNotBlank()) {
+                        Text(scanNotice, color = t.lime, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (res.note.isNotBlank()) {
+                        Text(res.note, color = t.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
-        } else if (scanError.isNotBlank()) {
+        }
+
+        AnimatedVisibility(
+            visible = scannedResult == null && scanError.isNotBlank(),
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(t.amberSoft)
-                        .border(1.dp, t.amber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .betaErrorShake(scanError)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .background(sem.errorContainer)
+                        .border(1.dp, sem.error.copy(alpha = 0.55f), RoundedCornerShape(BetaRadius.sm))
+                        .padding(BetaSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
             ) {
-                Text(scanError, color = t.ink, fontSize = 13.sp, lineHeight = 19.sp)
-                if (needsKeyPrompt) {
-                    Button(
-                        onClick = onOpenGeminiSettings,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent),
-                    ) {
-                        Text("ตั้งค่า Gemini API Key ในโปรไฟล์", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(scanError, color = t.ink, style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    if (needsKeyPrompt) {
+                        Box(Modifier.weight(1f)) {
+                            Action("ตั้งค่า Gemini API Key ในโปรไฟล์", onOpenGeminiSettings)
+                        }
+                    } else {
+                        Box(Modifier.weight(1f)) {
+                            BetaOutlinedButton("ลองถ่ายใหม่", onClick = onTakePhoto)
+                        }
                     }
                 }
             }
