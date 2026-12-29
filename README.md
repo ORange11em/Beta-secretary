@@ -8,6 +8,27 @@
 
 แอปผู้ช่วยและสมุดบันทึกส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) ออกแบบด้วยระบบ **Telemetry UI + Material 3 + 60fps Motion System** ที่รองรับทั้งโหมดมืด/สว่าง, Dynamic Color, ฟอนต์ 200%, Reduce Motion และ TalkBack
 
+---
+
+## ดาวน์โหลดสำหรับมือถือ Android (1-Tap APK)
+
+<p align="center">
+  <a href="https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94%20APK%20%E0%B8%A5%E0%B9%88%E0%B8%B2%E0%B8%AA%E0%B8%B8%E0%B8%94-Android%208.0%2B-D92B11?style=for-the-badge&logo=android&logoColor=white" alt="ดาวน์โหลด APK ล่าสุดสำหรับ Android" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/ORange11em/Beta-secretary/releases">
+    <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B9%E0%B8%97%E0%B8%B8%E0%B8%81%E0%B9%80%E0%B8%A7%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B8%8A%E0%B8%B1%E0%B8%99-Releases-1D222D?style=for-the-badge&logo=github&logoColor=white" alt="ดูทุกเวอร์ชันบน GitHub Releases" />
+  </a>
+</p>
+
+> **ลิงก์ดาวน์โหลดตรง (แตะจากมือถือได้ทันที):** [Beta-Secretary-latest-debug.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk)
+>
+> **วิธีติดตั้งบนมือถือ Android:**
+> 1. แตะปุ่ม **ดาวน์โหลด APK ล่าสุด** ด้านบนเพื่อโหลดไฟล์ลงเครื่อง
+> 2. แตะเปิดไฟล์ `Beta-Secretary-latest-debug.apk` จากแถบแจ้งเตือนหรือแอป *ไฟล์ / Downloads*
+> 3. หากระบบถาม ให้กดอนุญาต **ติดตั้งแอปที่ไม่รู้จัก (Install unknown apps)** แล้วกด **ติดตั้ง** *(ติดตั้งแยกจาก Orange Fit ข้อมูลไม่ทับกัน)*
+
 [สถานะและข้อจำกัด](docs/STATUS.md) · [คู่มือย้ายข้อมูล](docs/migration.md) · [การเชื่อมต่อ AI & Push](docs/services.md) · [แนวออกแบบ](docs/design.md) · [ตารางฟีเจอร์](docs/features.md) · [สัญญา JSON](docs/backup.schema.json) · [ภาพรวม 75 ลุค](docs/looks.jpg) · [ชิบิหลังบันทึก](docs/chibi.jpg)
 
 ---
