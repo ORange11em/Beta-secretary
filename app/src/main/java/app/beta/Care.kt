@@ -450,19 +450,128 @@ fun LazyListScope.module(
                     Link("ตั้งปลุก") { go("plan") }
                 }
                 "checkin" -> {
-                    Tag("ความรู้สึกตอนนี้")
-                    Choices(listOf("สดใส", "สงบ", "เหนื่อย", "อยากพัก"), day.text("mood")) {
-                        save("บันทึกอารมณ์แล้ว", "mood" to JsonPrimitive(it))
-                    }
-                    Title("ดูแลตัวเอง")
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val reduceMotion = BetaThemeTokens.reduceMotion
+                    val haptic = LocalHapticFeedback.current
                     val glow = day.obj("glowUp")
-                    for (goal in listOf("ดูแลผิว", "ยืดตัว", "พักสายตา", "เตรียมเสื้อผ้า")) Link(
-                        (if (glow.text(goal) == "true") "✓ " else "") + goal
-                    ) {
-                        save(
-                            "อัปเดตแล้ว",
-                            "glowUp" to
-                                glow.change(goal to JsonPrimitive(glow.text(goal) != "true")),
+                    val goals = remember { listOf("ดูแลผิว", "ยืดตัว", "พักสายตา", "เตรียมเสื้อผ้า") }
+                    val doneCount = goals.count { glow.text(it) == "true" }
+                    val progress by
+                        animateFloatAsState(
+                            targetValue = doneCount.toFloat() / goals.size.toFloat(),
+                            animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
+                            label = "checkinProgress",
+                        )
+                    var confettiTrigger by remember { mutableIntStateOf(0) }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(0, "checkin-mood")) {
+                        LiveBadge(
+                            label = day.text("mood").ifBlank { "MOOD CHECK-IN" },
+                            active = day.text("mood").isNotBlank(),
+                        )
+                        Tag("ความรู้สึกตอนนี้")
+                        Choices(listOf("สดใส", "สงบ", "เหนื่อย", "อยากพัก"), day.text("mood")) {
+                            save("บันทึกอารมณ์แล้ว", "mood" to JsonPrimitive(it))
+                        }
+                    }
+
+                    Box(Modifier.fillMaxWidth().betaStaggeredItem(1, "checkin-habits")) {
+                        BetaCard(
+                            accentBorder =
+                                if (doneCount == goals.size) sem.success.copy(alpha = 0.6f) else null
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Title("ดูแลตัวเอง")
+                                Text(
+                                    "$doneCount / ${goals.size}",
+                                    color = if (doneCount == goals.size) sem.success else t.muted,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(BetaRadius.pill)),
+                                color = if (doneCount == goals.size) sem.success else t.accent,
+                                trackColor = t.surfaceRaised,
+                            )
+                            goals.forEach { goal ->
+                                val isDone = glow.text(goal) == "true"
+                                val rowSrc =
+                                    remember(goal) {
+                                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                                    }
+                                val rowShape = RoundedCornerShape(BetaRadius.sm)
+                                Row(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(min = BetaTouchTarget.min)
+                                            .betaPressScale(rowSrc, 0.98f)
+                                            .clip(rowShape)
+                                            .background(if (isDone) sem.successContainer else t.surfaceRaised)
+                                            .border(
+                                                1.dp,
+                                                if (isDone) sem.success.copy(alpha = 0.55f) else t.borderSubtle,
+                                                rowShape,
+                                            )
+                                            .clickable(
+                                                interactionSource = rowSrc,
+                                                indication = null,
+                                            ) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                if (!isDone && doneCount + 1 == goals.size) {
+                                                    confettiTrigger += 1
+                                                }
+                                                save(
+                                                    "อัปเดตแล้ว",
+                                                    "glowUp" to
+                                                        glow.change(goal to JsonPrimitive(!isDone)),
+                                                )
+                                            }
+                                            .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier.size(26.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isDone) sem.success else t.surface)
+                                                .border(
+                                                    1.5.dp,
+                                                    if (isDone) sem.success else t.border,
+                                                    CircleShape,
+                                                ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BetaAnimatedCheckmark(
+                                            checked = isDone,
+                                            size = 16.dp,
+                                            color = sem.onSuccess,
+                                            strokeWidth = 2.2.dp,
+                                        )
+                                    }
+                                    BetaStrikethroughText(
+                                        text = goal,
+                                        struck = isDone,
+                                        color = t.ink,
+                                        struckColor = t.muted,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                        BetaMiniConfettiBurst(
+                            trigger = confettiTrigger,
+                            modifier = Modifier.matchParentSize(),
                         )
                     }
                 }
