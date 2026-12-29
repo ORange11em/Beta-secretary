@@ -9,18 +9,44 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaChip
+import app.beta.ui.components.BetaEmptyState
+import app.beta.ui.components.BetaOutlinedButton
+import app.beta.ui.components.BetaPrimaryButton
+import app.beta.ui.components.BetaSkeletonBox
+import app.beta.ui.components.BetaTextField
+import app.beta.ui.motion.BetaAnimatedCheckmark
+import app.beta.ui.motion.BetaBreathingAura
+import app.beta.ui.motion.BetaMiniConfettiBurst
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaStrikethroughText
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaErrorShake
+import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaSmoothContentSize
+import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -29,42 +55,143 @@ import kotlinx.serialization.json.*
 fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go) {
     val ordered = prefs["order"]?.split(",")?.filter { it in modules } ?: modules
     val hidden = prefs["hidden"].orEmpty().split(",").filter { it in modules }
+    val todayKey = now.toLocalDate().toString()
+    val todayDay = b.day(todayKey)
+
     item("resume") {
-        Stack {
+        BetaCard(modifier = Modifier.betaStaggeredItem(0, "care-resume")) {
+            LiveBadge("WELLNESS • " + thaiDate(now.toLocalDate()), active = true)
             Title(prefs["goal"].orEmpty().ifBlank { "วันนี้อยากดูแลตัวเองแบบไหน" })
             prefs["latest"]
                 ?.takeIf { it in modules && it !in hidden }
                 ?.let { key -> Action("ทำต่อ • " + titles[key]) { go(key) } }
-            Tag("กิจกรรม • " + thaiDate(now.toLocalDate()))
         }
     }
-    items(ordered, key = { it }) { key ->
-        Row(Modifier.fillMaxWidth().animateItem(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                titles.getValue(key),
-                Modifier.weight(1f)
-                    .clickable(enabled = key !in hidden) { go(key) }
-                    .padding(vertical = 14.dp),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+
+    itemsIndexed(ordered, key = { _, it -> it }) { idx, key ->
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
+        val reduceMotion = BetaThemeTokens.reduceMotion
+        val isHidden = key in hidden
+        val cardAlpha by
+            animateFloatAsState(
+                targetValue = if (isHidden) 0.55f else 1f,
+                animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                label = "careAlpha",
             )
-            if (key != ordered.first())
-                Link("ขึ้นบน") {
-                    d.setting("order", (listOf(key) + (ordered - key)).joinToString(","))
+        val badgeText =
+            when (key) {
+                "water" ->
+                    todayDay.text("waterMl").takeIf { it.isNotBlank() }?.let { "$it มล." } ?: "ยังไม่บันทึก"
+                "workout" -> {
+                    val w = todayDay.obj("workout")
+                    val p = routine(now.toLocalDate(), w)
+                    val sets = when (prefs["level"]) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
+                    val ids = setIds(p, sets)
+                    val done = ids.count { w.obj("checks").text(it) == "true" }
+                    "${programs.getValue(p)} • $done/${ids.size}"
                 }
-            Link(if (key in hidden) "เปิด" else "ซ่อน") {
-                d.setting(
-                    "hidden",
-                    (if (key in hidden) hidden - key else hidden + key).joinToString(","),
+                "food" ->
+                    totals(todayDay.obj("nutrition"))?.let { "${it.kcal} kcal • โปรตีน ${it.protein} ก." }
+                        ?: "ยังไม่บันทึกมื้อ"
+                "checkin" -> todayDay.text("mood").ifBlank { "เช็กอารมณ์วันนี้" }
+                "sleep" ->
+                    if (b.obj("activeSleepSession").number("startedAt") > 0) "กำลังจับเวลานอน"
+                    else
+                        todayDay.obj("sleep").text("durationMins").takeIf { it.isNotBlank() }
+                            ?.let { "นอน $it นาที" } ?: "ยังไม่บันทึก"
+                "health" ->
+                    todayDay.text("steps").takeIf { it.isNotBlank() }?.let { "$it ก้าว" } ?: "ก้าวเดิน • ท่าทาง"
+                "progress" ->
+                    b.rows("bodyLogs").maxByOrNull { it.text("date") }?.text("weightKg")
+                        ?.takeIf { it.isNotBlank() }?.let { "ล่าสุด $it กก." } ?: "สัดส่วน • สัปดาห์"
+                else -> ""
+            }
+
+        BetaCard(
+            modifier =
+                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+                    .betaStaggeredItem(1 + idx, "care-mod-$key")
+                    .graphicsLayer { alpha = cardAlpha },
+            padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+            onClick = if (isHidden) null else ({ go(key) }),
+            onClickLabel = "เปิดหน้า${titles.getValue(key)}",
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                Box(
+                    Modifier.width(4.dp)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(BetaRadius.pill))
+                        .background(if (isHidden) t.border else t.accent)
                 )
+                Column(
+                    Modifier.weight(1f).padding(start = BetaSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        titles.getValue(key),
+                        color = t.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (badgeText.isNotBlank()) {
+                        Text(
+                            badgeText,
+                            color = if (isHidden) t.muted else sem.accentText,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (key != ordered.first()) {
+                    Link("ขึ้นบน") {
+                        d.setting("order", (listOf(key) + (ordered - key)).joinToString(","))
+                    }
+                }
+                Link(if (isHidden) "เปิด" else "ซ่อน") {
+                    d.setting(
+                        "hidden",
+                        (if (isHidden) hidden - key else hidden + key).joinToString(","),
+                    )
+                }
             }
         }
     }
-    item("history") { Title("7 วันที่ผ่านมา") }
-    items((0..6).map { now.toLocalDate().minusDays(it.toLong()) }, key = { "day" + it }) { date ->
+
+    item("history") { SectionHeader("7 วันที่ผ่านมา") }
+
+    val weekDays = (0..6).map { now.toLocalDate().minusDays(it.toLong()) }
+    itemsIndexed(weekDays, key = { _, it -> "day" + it }) { idx, date ->
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
         val day = b.day(date.toString())
-        Tag(thaiDate(date))
-        Text(if (day.isEmpty()) "ยังไม่ได้บันทึก" else daySummary(day))
+        val hasData = !day.isEmpty()
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(idx, "care-day-$date"),
+            padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Box(
+                    Modifier.size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (hasData) sem.success else t.border)
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Tag(thaiDate(date))
+                    Text(
+                        if (!hasData) "ยังไม่ได้บันทึก" else daySummary(day),
+                        color = if (hasData) t.ink else t.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
     }
 }
 
