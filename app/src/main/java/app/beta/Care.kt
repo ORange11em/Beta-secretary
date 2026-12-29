@@ -9,18 +9,44 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaChip
+import app.beta.ui.components.BetaEmptyState
+import app.beta.ui.components.BetaOutlinedButton
+import app.beta.ui.components.BetaPrimaryButton
+import app.beta.ui.components.BetaSkeletonBox
+import app.beta.ui.components.BetaTextField
+import app.beta.ui.motion.BetaAnimatedCheckmark
+import app.beta.ui.motion.BetaBreathingAura
+import app.beta.ui.motion.BetaMiniConfettiBurst
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaStrikethroughText
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaErrorShake
+import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaSmoothContentSize
+import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -29,42 +55,143 @@ import kotlinx.serialization.json.*
 fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go) {
     val ordered = prefs["order"]?.split(",")?.filter { it in modules } ?: modules
     val hidden = prefs["hidden"].orEmpty().split(",").filter { it in modules }
+    val todayKey = now.toLocalDate().toString()
+    val todayDay = b.day(todayKey)
+
     item("resume") {
-        Stack {
+        BetaCard(modifier = Modifier.betaStaggeredItem(0, "care-resume")) {
+            LiveBadge("WELLNESS • " + thaiDate(now.toLocalDate()), active = true)
             Title(prefs["goal"].orEmpty().ifBlank { "วันนี้อยากดูแลตัวเองแบบไหน" })
             prefs["latest"]
                 ?.takeIf { it in modules && it !in hidden }
                 ?.let { key -> Action("ทำต่อ • " + titles[key]) { go(key) } }
-            Tag("กิจกรรม • " + thaiDate(now.toLocalDate()))
         }
     }
-    items(ordered, key = { it }) { key ->
-        Row(Modifier.fillMaxWidth().animateItem(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                titles.getValue(key),
-                Modifier.weight(1f)
-                    .clickable(enabled = key !in hidden) { go(key) }
-                    .padding(vertical = 14.dp),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+
+    itemsIndexed(ordered, key = { _, it -> it }) { idx, key ->
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
+        val reduceMotion = BetaThemeTokens.reduceMotion
+        val isHidden = key in hidden
+        val cardAlpha by
+            animateFloatAsState(
+                targetValue = if (isHidden) 0.55f else 1f,
+                animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                label = "careAlpha",
             )
-            if (key != ordered.first())
-                Link("ขึ้นบน") {
-                    d.setting("order", (listOf(key) + (ordered - key)).joinToString(","))
+        val badgeText =
+            when (key) {
+                "water" ->
+                    todayDay.text("waterMl").takeIf { it.isNotBlank() }?.let { "$it มล." } ?: "ยังไม่บันทึก"
+                "workout" -> {
+                    val w = todayDay.obj("workout")
+                    val p = routine(now.toLocalDate(), w)
+                    val sets = when (prefs["level"]) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
+                    val ids = setIds(p, sets)
+                    val done = ids.count { w.obj("checks").text(it) == "true" }
+                    "${programs.getValue(p)} • $done/${ids.size}"
                 }
-            Link(if (key in hidden) "เปิด" else "ซ่อน") {
-                d.setting(
-                    "hidden",
-                    (if (key in hidden) hidden - key else hidden + key).joinToString(","),
+                "food" ->
+                    totals(todayDay.obj("nutrition"))?.let { "${it.kcal} kcal • โปรตีน ${it.protein} ก." }
+                        ?: "ยังไม่บันทึกมื้อ"
+                "checkin" -> todayDay.text("mood").ifBlank { "เช็กอารมณ์วันนี้" }
+                "sleep" ->
+                    if (b.obj("activeSleepSession").number("startedAt") > 0) "กำลังจับเวลานอน"
+                    else
+                        todayDay.obj("sleep").text("durationMins").takeIf { it.isNotBlank() }
+                            ?.let { "นอน $it นาที" } ?: "ยังไม่บันทึก"
+                "health" ->
+                    todayDay.text("steps").takeIf { it.isNotBlank() }?.let { "$it ก้าว" } ?: "ก้าวเดิน • ท่าทาง"
+                "progress" ->
+                    b.rows("bodyLogs").maxByOrNull { it.text("date") }?.text("weightKg")
+                        ?.takeIf { it.isNotBlank() }?.let { "ล่าสุด $it กก." } ?: "สัดส่วน • สัปดาห์"
+                else -> ""
+            }
+
+        BetaCard(
+            modifier =
+                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+                    .betaStaggeredItem(1 + idx, "care-mod-$key")
+                    .graphicsLayer { alpha = cardAlpha },
+            padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+            onClick = if (isHidden) null else ({ go(key) }),
+            onClickLabel = "เปิดหน้า${titles.getValue(key)}",
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                Box(
+                    Modifier.width(4.dp)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(BetaRadius.pill))
+                        .background(if (isHidden) t.border else t.accent)
                 )
+                Column(
+                    Modifier.weight(1f).padding(start = BetaSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        titles.getValue(key),
+                        color = t.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (badgeText.isNotBlank()) {
+                        Text(
+                            badgeText,
+                            color = if (isHidden) t.muted else sem.accentText,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (key != ordered.first()) {
+                    Link("ขึ้นบน") {
+                        d.setting("order", (listOf(key) + (ordered - key)).joinToString(","))
+                    }
+                }
+                Link(if (isHidden) "เปิด" else "ซ่อน") {
+                    d.setting(
+                        "hidden",
+                        (if (isHidden) hidden - key else hidden + key).joinToString(","),
+                    )
+                }
             }
         }
     }
-    item("history") { Title("7 วันที่ผ่านมา") }
-    items((0..6).map { now.toLocalDate().minusDays(it.toLong()) }, key = { "day" + it }) { date ->
+
+    item("history") { SectionHeader("7 วันที่ผ่านมา") }
+
+    val weekDays = (0..6).map { now.toLocalDate().minusDays(it.toLong()) }
+    itemsIndexed(weekDays, key = { _, it -> "day" + it }) { idx, date ->
+        val t = telemetry
+        val sem = BetaThemeTokens.semantic
         val day = b.day(date.toString())
-        Tag(thaiDate(date))
-        Text(if (day.isEmpty()) "ยังไม่ได้บันทึก" else daySummary(day))
+        val hasData = !day.isEmpty()
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(idx, "care-day-$date"),
+            padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Box(
+                    Modifier.size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (hasData) sem.success else t.border)
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Tag(thaiDate(date))
+                    Text(
+                        if (!hasData) "ยังไม่ได้บันทึก" else daySummary(day),
+                        color = if (hasData) t.ink else t.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -97,168 +224,518 @@ fun LazyListScope.module(
                 d.edit(b, msg, b.editDay(key, day.change(*fields)))
             when (page) {
                 "water" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val reduceMotion = BetaThemeTokens.reduceMotion
                     val qty = day.number("waterMl")
+                    val bottleSaved = b.text("bottleMl").toIntOrNull()?.takeIf { it in 1..9999 }
                     val fill by
                         animateFloatAsState(
-                            (qty % 1000).toFloat() / 1000,
-                            tween(230),
+                            targetValue = (qty % 1000).toFloat() / 1000f,
+                            animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
                             label = "water",
                         )
-                    Title(
-                        if ("waterMl" in day && day["waterMl"] != JsonNull) "$qty มล."
-                        else "ยังไม่ได้บันทึก"
-                    )
-                    Text("ครบ ${qty/1000} ลิตร • ส่วนที่เพิ่ม ${qty%1000} มล.")
-                    LinearProgressIndicator({ fill }, Modifier.fillMaxWidth().height(10.dp))
-                    var ml by draft(d, "drink", "250")
-                    Entry("ปริมาณ (มล.)", ml) { ml = it }
-                    val drinkId = rememberSaveable(ml, key) { opId() }
-                    Action("เพิ่มน้ำดื่ม") {
-                        if (ml.isNotBlank())
-                            d.send("ดื่มน้ำ $ml มล.", LocalDateTime.now(), false, drinkId)
+                    var prevLiters by remember { mutableLongStateOf(qty / 1000L) }
+                    var burst by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(qty) {
+                        val liters = qty / 1000L
+                        if (liters > prevLiters) burst += 1
+                        prevLiters = liters
                     }
-                    var size by
-                        rememberSaveable(b.text("bottleMl")) { mutableStateOf(b.text("bottleMl")) }
-                    Entry("ขนาดขวดที่ใช้ประจำ (มล.)", size) { size = it }
-                    Link("จำขนาดขวด") {
-                        d.proposeEdit { book ->
-                            val ml = size.toInt().also { require(it in 1..9999) }
-                            Proposal("ขวดละ $ml มล.", book.change("bottleMl" to JsonPrimitive(ml)))
+
+                    Box(Modifier.fillMaxWidth().betaStaggeredItem(0, "water-hero")) {
+                        BetaCard(accentBorder = if (qty >= 2000L) sem.success.copy(alpha = 0.55f) else null) {
+                            LiveBadge(
+                                label = if (qty >= 2000L) "HYDRATION • ครบ 2 ลิตรแล้ว" else "HYDRATION TRACKER",
+                                active = qty > 0L,
+                                color = if (qty >= 2000L) sem.success else t.accent,
+                            )
+                            TelemetryStat(
+                                label = "น้ำดื่มวันนี้",
+                                value = if ("waterMl" in day && day["waterMl"] != JsonNull) "$qty" else "0",
+                                unit = "มล.",
+                                valueColor = if (qty >= 2000L) sem.success else t.ink,
+                                large = true,
+                            )
+                            Text(
+                                "ครบ ${qty / 1000} ลิตร • ส่วนที่เพิ่ม ${qty % 1000} มล.",
+                                color = t.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            LinearProgressIndicator(
+                                progress = { fill },
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(BetaRadius.pill)),
+                                color = if (qty >= 2000L) sem.success else t.accent,
+                                trackColor = t.surfaceRaised,
+                            )
+                        }
+                        BetaMiniConfettiBurst(trigger = burst, modifier = Modifier.matchParentSize())
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "water-input")) {
+                        var ml by draft(d, "drink", "250")
+                        Tag("เพิ่มด่วน")
+                        val quickPresets =
+                            listOfNotNull("250", "500", bottleSaved?.toString()).distinct()
+                        Choices(quickPresets.map { "+$it มล." }, "+$ml มล.") { chosen ->
+                            ml = chosen.removePrefix("+").removeSuffix(" มล.")
+                        }
+                        BetaTextField(
+                            label = "ปริมาณ (มล.)",
+                            value = ml,
+                            onValueChange = { ml = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                        )
+                        val drinkId = rememberSaveable(ml, key) { opId() }
+                        Action("เพิ่มน้ำดื่ม") {
+                            if (ml.isNotBlank())
+                                d.send("ดื่มน้ำ $ml มล.", LocalDateTime.now(), false, drinkId)
                         }
                     }
-                    Link("แก้จำนวนขวดผ่านแชต") { go("chat") }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(2, "water-bottle")) {
+                        Tag("ขวดประจำ")
+                        var size by
+                            rememberSaveable(b.text("bottleMl")) { mutableStateOf(b.text("bottleMl")) }
+                        BetaTextField(
+                            label = "ขนาดขวดที่ใช้ประจำ (มล.)",
+                            value = size,
+                            onValueChange = { size = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Link("จำขนาดขวด") {
+                                d.proposeEdit { book ->
+                                    val bottleVal = size.toInt().also { require(it in 1..9999) }
+                                    Proposal(
+                                        "ขวดละ $bottleVal มล.",
+                                        book.change("bottleMl" to JsonPrimitive(bottleVal)),
+                                    )
+                                }
+                            }
+                            Link("แก้จำนวนขวดผ่านแชต") { go("chat") }
+                        }
+                    }
                 }
                 "workout" -> Workout(d, b, key, prefs, slot, go)
                 "food" -> Food(d, b, key, prefs, slot, go)
                 "health" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val haptic = LocalHapticFeedback.current
                     var steps by rememberSaveable(key) { mutableStateOf(day.text("steps")) }
                     var symptoms by
                         rememberSaveable(key) {
                             mutableStateOf(day.obj("healthNotes").text("general"))
                         }
-                    Entry("ก้าวเดิน", steps) { steps = it }
-                    Entry("อาการก่อนฝึกและบันทึกสุขภาพ", symptoms) { symptoms = it }
-                    Action("บันทึกสุขภาพ") {
-                        if (steps.isNotEmpty() && steps.toLongOrNull() !in 0L..10000000L)
-                            d.status.value = "ตรวจจำนวนก้าว"
-                        else
-                            save(
-                                "บันทึกสุขภาพแล้ว",
-                                "steps" to JsonPrimitive(steps.toLongOrNull()),
-                                "healthNotes" to
-                                    day.obj("healthNotes")
-                                        .change("general" to JsonPrimitive(symptoms)),
-                            )
-                    }
-                    for ((field, label) in
-                        listOf("postureDesk" to "ท่านั่ง", "postureSleep" to "ท่านอน")) {
-                        Link((if (day.text(field) == "true") "✓ " else "") + label) {
-                            save(
-                                "อัปเดตท่าทางแล้ว",
-                                field to JsonPrimitive(day.text(field) != "true"),
-                            )
-                        }
-                    }
-                    Link("เตือนเปลี่ยนท่าใน 30 นาที") {
-                        d.proposeEdit { book ->
-                            propose(
-                                IntentItem.Event(
-                                    "เปลี่ยนท่า",
-                                    LocalDateTime.now().plusMinutes(30).withNano(0),
-                                    length = 1,
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(0, "health-steps")) {
+                        LiveBadge("DAILY HEALTH", active = steps.isNotBlank())
+                        TelemetryStat(
+                            label = "ก้าวเดินวันนี้",
+                            value = day.text("steps").ifBlank { "0" },
+                            unit = "ก้าว",
+                            large = true,
+                        )
+                        BetaTextField(
+                            label = "ก้าวเดิน",
+                            value = steps,
+                            onValueChange = { steps = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                                 ),
-                                book,
-                                now,
-                            )
+                        )
+                        Entry("อาการก่อนฝึกและบันทึกสุขภาพ", symptoms) { symptoms = it }
+                        Action("บันทึกสุขภาพ") {
+                            if (steps.isNotEmpty() && steps.toLongOrNull() !in 0L..10000000L)
+                                d.status.value = "ตรวจจำนวนก้าว"
+                            else
+                                save(
+                                    "บันทึกสุขภาพแล้ว",
+                                    "steps" to JsonPrimitive(steps.toLongOrNull()),
+                                    "healthNotes" to
+                                        day.obj("healthNotes")
+                                            .change("general" to JsonPrimitive(symptoms)),
+                                )
                         }
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "health-posture")) {
+                        SectionHeader("ท่าทางและการพัก")
+                        for ((field, label) in
+                            listOf("postureDesk" to "ท่านั่ง", "postureSleep" to "ท่านอน")) {
+                            val checked = day.text(field) == "true"
+                            val rowSrc =
+                                remember(field) {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
+                            val rowShape = RoundedCornerShape(BetaRadius.sm)
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(min = BetaTouchTarget.min)
+                                        .betaPressScale(rowSrc, 0.98f)
+                                        .clip(rowShape)
+                                        .background(if (checked) sem.successContainer else t.surfaceRaised)
+                                        .border(
+                                            1.dp,
+                                            if (checked) sem.success.copy(alpha = 0.55f) else t.borderSubtle,
+                                            rowShape,
+                                        )
+                                        .clickable(interactionSource = rowSrc, indication = null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            save(
+                                                "อัปเดตท่าทางแล้ว",
+                                                field to JsonPrimitive(!checked),
+                                            )
+                                        }
+                                        .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier.size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(if (checked) sem.success else t.surface)
+                                            .border(
+                                                1.5.dp,
+                                                if (checked) sem.success else t.border,
+                                                CircleShape,
+                                            ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BetaAnimatedCheckmark(
+                                        checked = checked,
+                                        size = 16.dp,
+                                        color = sem.onSuccess,
+                                        strokeWidth = 2.2.dp,
+                                    )
+                                }
+                                Text(
+                                    label,
+                                    color = t.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        BetaOutlinedButton(
+                            label = "เตือนเปลี่ยนท่าใน 30 นาที",
+                            onClick = {
+                                d.proposeEdit { book ->
+                                    propose(
+                                        IntentItem.Event(
+                                            "เปลี่ยนท่า",
+                                            LocalDateTime.now().plusMinutes(30).withNano(0),
+                                            length = 1,
+                                        ),
+                                        book,
+                                        now,
+                                    )
+                                }
+                            },
+                        )
                     }
                 }
                 "sleep" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
                     val sleep = day.obj("sleep")
                     val active = b.obj("activeSleepSession")
+                    val startedAt = active.number("startedAt")
+                    val isSleeping = startedAt > 0L
                     var bed by rememberSaveable(key) { mutableStateOf(sleep.text("bedTime")) }
                     var wake by rememberSaveable(key) { mutableStateOf(sleep.text("wakeTime")) }
                     var quality by rememberSaveable(key) { mutableStateOf(sleep.text("quality")) }
-                    if (active.number("startedAt") > 0)
-                        Action("ตื่นแล้ว") {
-                            val started =
-                                Instant.ofEpochMilli(active.number("startedAt"))
-                                    .atZone(ZoneId.systemDefault())
-                            val date = started.toLocalDate().toString()
-                            val stored = b.day(date)
-                            val end = ZonedDateTime.now()
-                            val update =
-                                stored
-                                    .obj("sleep")
-                                    .change(
-                                        "bedTime" to
-                                            JsonPrimitive(
-                                                started.toLocalTime().withNano(0).toString()
-                                            ),
-                                        "wakeTime" to
-                                            JsonPrimitive(end.toLocalTime().withNano(0).toString()),
-                                        "durationMins" to
-                                            JsonPrimitive(
-                                                Duration.between(started, end).toMinutes()
-                                            ),
-                                    )
-                            d.edit(
-                                b,
-                                "บันทึกคืน $date แล้ว",
-                                b.change("activeSleepSession" to JsonNull)
-                                    .editDay(date, stored.change("sleep" to update)),
-                            )
+
+                    var elapsedMins by remember(startedAt) { mutableLongStateOf(0L) }
+                    LaunchedEffect(startedAt) {
+                        while (startedAt > 0L) {
+                            elapsedMins = ((System.currentTimeMillis() - startedAt) / 60_000L).coerceAtLeast(0L)
+                            delay(15_000L)
                         }
-                    else
-                        Action("เริ่มนอน") {
-                            d.edit(
-                                b,
-                                "เริ่มจับเวลาแล้ว",
-                                b.change(
-                                    "activeSleepSession" to
-                                        buildJsonObject {
-                                            put("startedAt", System.currentTimeMillis())
-                                            put("active", true)
-                                            put("dateKey", key)
-                                            put("bedTime", now.toLocalTime().toString())
-                                        }
-                                ),
-                            )
-                        }
-                    Entry("เข้านอน HH:mm", bed) { bed = it }
-                    Entry("ตื่น HH:mm", wake) { wake = it }
-                    Entry("คุณภาพการนอน", quality) { quality = it }
-                    Action("บันทึกช่วงนอน") {
-                        val mins = runCatching { duration(bed, wake) }.getOrNull()
-                        if (mins == null) d.status.value = "ตรวจเวลาอีกครั้ง"
-                        else
-                            save(
-                                "นอน $mins นาที",
-                                "sleep" to
-                                    sleep.change(
-                                        "bedTime" to JsonPrimitive(bed),
-                                        "wakeTime" to JsonPrimitive(wake),
-                                        "durationMins" to JsonPrimitive(mins),
-                                        "quality" to JsonPrimitive(quality),
-                                    ),
-                            )
                     }
-                    Link("ตั้งปลุก") { go("plan") }
+
+                    BetaCard(
+                        modifier = Modifier.betaStaggeredItem(0, "sleep-session"),
+                        accentBorder = if (isSleeping) t.accent.copy(alpha = 0.6f) else null,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                                LiveBadge(
+                                    label = if (isSleeping) "SLEEPING • กำลังจับเวลา" else "SLEEP TRACKER",
+                                    active = isSleeping,
+                                    color = if (isSleeping) t.accent else sem.success,
+                                )
+                                if (isSleeping) {
+                                    TelemetryStat(
+                                        label = "ระยะเวลาที่นอนไปแล้ว",
+                                        value = "${elapsedMins / 60} ชม. ${elapsedMins % 60} น.",
+                                        large = true,
+                                    )
+                                    val bedStart = active.text("bedTime").take(5)
+                                    if (bedStart.isNotBlank()) {
+                                        Text(
+                                            "เริ่มนอนเวลา $bedStart",
+                                            color = t.muted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                } else {
+                                    val savedMins = sleep.number("durationMins")
+                                    TelemetryStat(
+                                        label = "การนอนล่าสุด",
+                                        value =
+                                            if (savedMins > 0L) "${savedMins / 60} ชม. ${savedMins % 60} น."
+                                            else "ยังไม่มีบันทึก",
+                                        large = savedMins > 0L,
+                                    )
+                                }
+                            }
+                            if (isSleeping) {
+                                BetaBreathingAura(
+                                    thinking = false,
+                                    modifier = Modifier.size(56.dp),
+                                    accentColor = t.accent,
+                                ) {
+                                    Box(
+                                        Modifier.size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(t.accentSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(Modifier.size(10.dp).clip(CircleShape).background(t.accent))
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isSleeping) {
+                            Action("ตื่นแล้ว") {
+                                val started =
+                                    Instant.ofEpochMilli(startedAt)
+                                        .atZone(ZoneId.systemDefault())
+                                val date = started.toLocalDate().toString()
+                                val stored = b.day(date)
+                                val end = ZonedDateTime.now()
+                                val update =
+                                    stored
+                                        .obj("sleep")
+                                        .change(
+                                            "bedTime" to
+                                                JsonPrimitive(
+                                                    started.toLocalTime().withNano(0).toString()
+                                                ),
+                                            "wakeTime" to
+                                                JsonPrimitive(end.toLocalTime().withNano(0).toString()),
+                                            "durationMins" to
+                                                JsonPrimitive(
+                                                    Duration.between(started, end).toMinutes()
+                                                ),
+                                        )
+                                d.edit(
+                                    b,
+                                    "บันทึกคืน $date แล้ว",
+                                    b.change("activeSleepSession" to JsonNull)
+                                        .editDay(date, stored.change("sleep" to update)),
+                                )
+                            }
+                        } else {
+                            Action("เริ่มนอน") {
+                                d.edit(
+                                    b,
+                                    "เริ่มจับเวลาแล้ว",
+                                    b.change(
+                                        "activeSleepSession" to
+                                            buildJsonObject {
+                                                put("startedAt", System.currentTimeMillis())
+                                                put("active", true)
+                                                put("dateKey", key)
+                                                put("bedTime", now.toLocalTime().toString())
+                                            }
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "sleep-manual")) {
+                        SectionHeader("บันทึกช่วงนอนเอง")
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        ) {
+                            Box(Modifier.weight(1f)) { Entry("เข้านอน HH:mm", bed) { bed = it } }
+                            Box(Modifier.weight(1f)) { Entry("ตื่น HH:mm", wake) { wake = it } }
+                        }
+                        Tag("คุณภาพการนอนด่วน")
+                        Choices(listOf("หลับสนิท", "ดี", "ตื่นกลางดึก", "ง่วง"), quality) {
+                            quality = it
+                        }
+                        Entry("คุณภาพการนอน", quality) { quality = it }
+                        Action("บันทึกช่วงนอน") {
+                            val mins = runCatching { duration(bed, wake) }.getOrNull()
+                            if (mins == null) d.status.value = "ตรวจเวลาอีกครั้ง"
+                            else
+                                save(
+                                    "นอน $mins นาที",
+                                    "sleep" to
+                                        sleep.change(
+                                            "bedTime" to JsonPrimitive(bed),
+                                            "wakeTime" to JsonPrimitive(wake),
+                                            "durationMins" to JsonPrimitive(mins),
+                                            "quality" to JsonPrimitive(quality),
+                                        ),
+                                )
+                        }
+                        Link("ตั้งปลุก") { go("plan") }
+                    }
                 }
                 "checkin" -> {
-                    Tag("ความรู้สึกตอนนี้")
-                    Choices(listOf("สดใส", "สงบ", "เหนื่อย", "อยากพัก"), day.text("mood")) {
-                        save("บันทึกอารมณ์แล้ว", "mood" to JsonPrimitive(it))
-                    }
-                    Title("ดูแลตัวเอง")
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val reduceMotion = BetaThemeTokens.reduceMotion
+                    val haptic = LocalHapticFeedback.current
                     val glow = day.obj("glowUp")
-                    for (goal in listOf("ดูแลผิว", "ยืดตัว", "พักสายตา", "เตรียมเสื้อผ้า")) Link(
-                        (if (glow.text(goal) == "true") "✓ " else "") + goal
-                    ) {
-                        save(
-                            "อัปเดตแล้ว",
-                            "glowUp" to
-                                glow.change(goal to JsonPrimitive(glow.text(goal) != "true")),
+                    val goals = remember { listOf("ดูแลผิว", "ยืดตัว", "พักสายตา", "เตรียมเสื้อผ้า") }
+                    val doneCount = goals.count { glow.text(it) == "true" }
+                    val progress by
+                        animateFloatAsState(
+                            targetValue = doneCount.toFloat() / goals.size.toFloat(),
+                            animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
+                            label = "checkinProgress",
+                        )
+                    var confettiTrigger by remember { mutableIntStateOf(0) }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(0, "checkin-mood")) {
+                        LiveBadge(
+                            label = day.text("mood").ifBlank { "MOOD CHECK-IN" },
+                            active = day.text("mood").isNotBlank(),
+                        )
+                        Tag("ความรู้สึกตอนนี้")
+                        Choices(listOf("สดใส", "สงบ", "เหนื่อย", "อยากพัก"), day.text("mood")) {
+                            save("บันทึกอารมณ์แล้ว", "mood" to JsonPrimitive(it))
+                        }
+                    }
+
+                    Box(Modifier.fillMaxWidth().betaStaggeredItem(1, "checkin-habits")) {
+                        BetaCard(
+                            accentBorder =
+                                if (doneCount == goals.size) sem.success.copy(alpha = 0.6f) else null
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Title("ดูแลตัวเอง")
+                                Text(
+                                    "$doneCount / ${goals.size}",
+                                    color = if (doneCount == goals.size) sem.success else t.muted,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(BetaRadius.pill)),
+                                color = if (doneCount == goals.size) sem.success else t.accent,
+                                trackColor = t.surfaceRaised,
+                            )
+                            goals.forEach { goal ->
+                                val isDone = glow.text(goal) == "true"
+                                val rowSrc =
+                                    remember(goal) {
+                                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                                    }
+                                val rowShape = RoundedCornerShape(BetaRadius.sm)
+                                Row(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(min = BetaTouchTarget.min)
+                                            .betaPressScale(rowSrc, 0.98f)
+                                            .clip(rowShape)
+                                            .background(if (isDone) sem.successContainer else t.surfaceRaised)
+                                            .border(
+                                                1.dp,
+                                                if (isDone) sem.success.copy(alpha = 0.55f) else t.borderSubtle,
+                                                rowShape,
+                                            )
+                                            .clickable(
+                                                interactionSource = rowSrc,
+                                                indication = null,
+                                            ) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                if (!isDone && doneCount + 1 == goals.size) {
+                                                    confettiTrigger += 1
+                                                }
+                                                save(
+                                                    "อัปเดตแล้ว",
+                                                    "glowUp" to
+                                                        glow.change(goal to JsonPrimitive(!isDone)),
+                                                )
+                                            }
+                                            .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier.size(26.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isDone) sem.success else t.surface)
+                                                .border(
+                                                    1.5.dp,
+                                                    if (isDone) sem.success else t.border,
+                                                    CircleShape,
+                                                ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BetaAnimatedCheckmark(
+                                            checked = isDone,
+                                            size = 16.dp,
+                                            color = sem.onSuccess,
+                                            strokeWidth = 2.2.dp,
+                                        )
+                                    }
+                                    BetaStrikethroughText(
+                                        text = goal,
+                                        struck = isDone,
+                                        color = t.ink,
+                                        struckColor = t.muted,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                        BetaMiniConfettiBurst(
+                            trigger = confettiTrigger,
+                            modifier = Modifier.matchParentSize(),
                         )
                     }
                 }
@@ -266,27 +743,92 @@ fun LazyListScope.module(
             }
         }
     }
-    if (page == "progress")
-        items(
-            b.rows("bodyLogs").sortedByDescending { it.text("date") },
-            key = { "body" + it.text("id") },
-        ) { row ->
-            Tag(
-                row.text("date") +
-                    (if (row.text("id").startsWith("seed-")) " • ค่าเริ่มต้นเดิม" else "")
-            )
-            Text(
-                "น้ำหนัก " +
-                    row.text("weightKg").ifBlank { "—" } +
-                    " กก.  •  สะโพก " +
-                    row.text("hipCm").ifBlank { "—" } +
-                    " ซม."
-            )
+    if (page == "progress") {
+        val bodyLogs = b.rows("bodyLogs").sortedByDescending { it.text("date") }
+        item("body-header") {
+            SectionHeader("ประวัติสัดส่วน (${bodyLogs.size})")
         }
+        if (bodyLogs.isEmpty()) {
+            item("body-empty") {
+                BetaEmptyState(
+                    title = "ยังไม่มีประวัติสัดส่วน",
+                    subtitle = "กรอกน้ำหนักหรือสัดส่วนด้านบนเพื่อเริ่มติดตามแนวโน้มรายสัปดาห์",
+                )
+            }
+        } else {
+            itemsIndexed(
+                bodyLogs,
+                key = { _, it -> "body" + it.text("id") },
+            ) { idx, row ->
+                val t = telemetry
+                val reduceMotion = BetaThemeTokens.reduceMotion
+                val isSeed = row.text("id").startsWith("seed-")
+                val weight = row.text("weightKg").ifBlank { "—" }
+                val waist = row.text("waistMinCm").ifBlank { row.text("waistNavelCm").ifBlank { "—" } }
+                val hip = row.text("hipCm").ifBlank { "—" }
+                BetaCard(
+                    modifier =
+                        Modifier.animateItem(
+                                placementSpec = BetaMotionSpec.offsetSpring(reduceMotion)
+                            )
+                            .betaStaggeredItem(idx, "body-" + row.text("id")),
+                    padding = PaddingValues(BetaSpacing.md),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tag(row.text("date") + (if (isSeed) " • ค่าเริ่มต้นเดิม" else ""))
+                        if (isSeed) {
+                            Text(
+                                "ข้อมูลอ้างอิง",
+                                color = t.muted,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TelemetryStat(
+                            label = "น้ำหนัก",
+                            value = weight,
+                            unit = "กก.",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(30.dp).background(t.borderSubtle))
+                        TelemetryStat(
+                            label = "เอว",
+                            value = waist,
+                            unit = "ซม.",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(30.dp).background(t.borderSubtle))
+                        TelemetryStat(
+                            label = "สะโพก",
+                            value = hip,
+                            unit = "ซม.",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text(
+                        "น้ำหนัก $weight กก.  •  สะโพก $hip ซม.",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 fun Progress(d: Desk, b: Obj, key: String, now: LocalDateTime) {
+    val t = telemetry
+    val sem = BetaThemeTokens.semantic
     val log =
         b.rows("bodyLogs").find { it.text("date") == key && !it.text("id").startsWith("seed-") }
             ?: empty
@@ -300,43 +842,134 @@ fun Progress(d: Desk, b: Obj, key: String, now: LocalDateTime) {
     val fields =
         names.map { (field, label) ->
             val value = rememberSaveable(key) { mutableStateOf(log.text(field)) }
-            Entry(label, value.value) { value.value = it }
-            field to value
+            Triple(field, label, value)
         }
-    Action("ตรวจสัดส่วน") {
-        d.proposeEdit { book ->
-            val row =
-                Obj(
-                        log +
-                            fields.associate { (k, v) ->
-                                k to
-                                    if (v.value.isBlank()) JsonNull
-                                    else JsonPrimitive(v.value.toDouble())
-                            }
+
+    // 1. Body Measurements Card
+    BetaCard(modifier = Modifier.betaStaggeredItem(0, "progress-metrics-$key")) {
+        LiveBadge(
+            label = if (log.isNotEmpty()) "BODY METRICS • บันทึกแล้ว" else "BODY METRICS • $key",
+            active = log.isNotEmpty(),
+            color = if (log.isNotEmpty()) sem.success else t.accent,
+        )
+        Title("บันทึกสัดส่วน")
+        fields.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                pair.forEach { (_, label, state) ->
+                    BetaTextField(
+                        label = label,
+                        value = state.value,
+                        onValueChange = { state.value = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions =
+                            androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType =
+                                    androidx.compose.ui.text.input.KeyboardType.Decimal
+                            ),
                     )
-                    .change(
-                        "date" to JsonPrimitive(key),
-                        "id" to JsonPrimitive(log.text("id").ifEmpty { opId() }),
-                    )
-            Proposal("สัดส่วน • $key", book.upsert("bodyLogs", row))
+                }
+            }
         }
+        BetaPrimaryButton(
+            label = "ตรวจสัดส่วน",
+            onClick = {
+                d.proposeEdit { book ->
+                    val row =
+                        Obj(
+                                log +
+                                    fields.associate { (k, _, v) ->
+                                        k to
+                                            if (v.value.isBlank()) JsonNull
+                                            else JsonPrimitive(v.value.toDouble())
+                                    }
+                            )
+                            .change(
+                                "date" to JsonPrimitive(key),
+                                "id" to JsonPrimitive(log.text("id").ifEmpty { opId() }),
+                            )
+                    Proposal("สัดส่วน • $key", book.upsert("bodyLogs", row))
+                }
+            },
+        )
     }
-    Gallery(d, b, "progress", key)
-    Title("ทบทวนสัปดาห์")
-    Text(weekReport(b, now.toLocalDate()))
-    ServiceButton(d, Feature.REVIEW, weekReport(b, now.toLocalDate()))
+
+    // 2. Progress Photos Card
+    BetaCard(modifier = Modifier.betaStaggeredItem(1, "progress-gallery-$key")) {
+        LiveBadge(label = "PROGRESS PHOTOS", active = false)
+        Gallery(d, b, "progress", key)
+    }
+
+    // 3. Weekly Review & 7-Day Trend Card
     val recent = (0..6).map { b.day(now.toLocalDate().minusDays(it.toLong()).toString()) }
     val prev = (7..13).map { b.day(now.toLocalDate().minusDays(it.toLong()).toString()) }
-    val delta = recent.count { it.isNotEmpty() } - prev.count { it.isNotEmpty() }
-    Text(
-        "บันทึก ${recent.count{it.isNotEmpty()}} วัน • เทียบ 7 วันก่อน " +
-            if (delta == 0) "เท่าเดิม"
-            else if (delta > 0) "เพิ่ม $delta วัน" else "ลด ${-delta} วัน"
-    )
+    val recentCount = recent.count { it.isNotEmpty() }
+    val delta = recentCount - prev.count { it.isNotEmpty() }
+    val trendTone =
+        when {
+            delta > 0 -> sem.success
+            delta < 0 -> t.amber
+            else -> t.muted
+        }
+    val trendBg =
+        when {
+            delta > 0 -> sem.successContainer
+            delta < 0 -> sem.warningContainer
+            else -> t.surfaceRaised
+        }
+    val report = remember(b, now.toLocalDate()) { weekReport(b, now.toLocalDate()) }
     var notes by rememberSaveable { mutableStateOf(b.text("weeklyNotes")) }
-    Entry("อยากจำอะไรไว้บ้าง", notes) { notes = it }
-    Link("บันทึกสัปดาห์") {
-        d.edit(b, "บันทึกแล้ว", b.change("weeklyNotes" to JsonPrimitive(notes)))
+
+    BetaCard(
+        modifier = Modifier.betaStaggeredItem(2, "progress-review-$key").betaSmoothContentSize(),
+        accentBorder = if (delta > 0) sem.success.copy(alpha = 0.45f) else null,
+    ) {
+        LiveBadge(
+            label = "WEEKLY REVIEW • $recentCount/7 วัน",
+            active = recentCount > 0,
+            color = if (recentCount >= 4) sem.success else t.accent,
+        )
+        Title("ทบทวนสัปดาห์")
+        Text(
+            text = report,
+            color = t.ink,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(BetaRadius.md))
+                    .background(trendBg)
+                    .border(1.dp, trendTone.copy(alpha = 0.35f), RoundedCornerShape(BetaRadius.md))
+                    .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text =
+                    "บันทึก $recentCount วัน • เทียบ 7 วันก่อน " +
+                        if (delta == 0) "เท่าเดิม"
+                        else if (delta > 0) "เพิ่ม $delta วัน" else "ลด ${-delta} วัน",
+                color = if (delta == 0) t.ink else trendTone,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        ServiceButton(d, Feature.REVIEW, report)
+        BetaTextField(
+            label = "อยากจำอะไรไว้บ้าง",
+            value = notes,
+            onValueChange = { notes = it },
+            minLines = 2,
+            maxLines = 4,
+        )
+        BetaOutlinedButton(
+            label = "บันทึกสัปดาห์",
+            onClick = {
+                d.edit(b, "บันทึกแล้ว", b.change("weeklyNotes" to JsonPrimitive(notes)))
+            },
+        )
     }
 }
 
@@ -676,13 +1309,19 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(label, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                label,
+                                color = t.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                             if (group == "scannedMeals") {
                                 Text(
                                     "SCAN",
                                     color = t.onLime,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
                                     modifier =
                                         Modifier.clip(RoundedCornerShape(5.dp))
                                             .background(t.lime)
@@ -693,7 +1332,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
                         Text(
                             "× $qtyStr • $kcalStr kcal • โปรตีน $proteinStr ก. • โซเดียม $sodiumStr มก.",
                             color = t.muted,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     Link("ลบ $label") {
@@ -733,11 +1372,16 @@ internal fun FoodScannerCard(
     onClearScan: () -> Unit,
 ) {
     val t = telemetry
+    val sem = BetaThemeTokens.semantic
+    val reduceMotion = BetaThemeTokens.reduceMotion
+
     TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
         accentBorder =
             when {
                 scannedResult != null -> t.lime.copy(alpha = 0.7f)
                 scanning -> t.accent
+                scanError.isNotBlank() -> sem.error.copy(alpha = 0.6f)
                 else -> null
             },
         padding = PaddingValues(14.dp),
@@ -758,16 +1402,7 @@ internal fun FoodScannerCard(
                 color = if (hasGeminiKey || mode == ScanMode.LABEL) t.lime else t.accent,
             )
             if (!hasGeminiKey) {
-                Text(
-                    "ตั้งค่า Key",
-                    color = if (t.dark) Color(0xFFFF8A75) else t.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenGeminiSettings)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Link("ตั้งค่า Key", onOpenGeminiSettings)
             }
         }
 
@@ -789,108 +1424,110 @@ internal fun FoodScannerCard(
                         "ถ่ายตารางข้อมูลโภชนาการหลังซอง 7-11 อ่านพลังงาน โปรตีน โซเดียม ออฟไลน์ในเครื่องทันที"
             },
             color = t.muted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onTakePhoto,
-                enabled = !scanning,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(13.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = t.accent,
-                        contentColor = t.onAccent,
-                    ),
-            ) {
-                Text("เปิดกล้องถ่ายสด", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm)) {
+            Box(Modifier.weight(1f)) {
+                BetaPrimaryButton(
+                    label = "เปิดกล้องถ่ายสด",
+                    onClick = onTakePhoto,
+                    enabled = !scanning,
+                )
             }
-            OutlinedButton(
-                onClick = onPickPhoto,
-                enabled = !scanning,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, t.border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
-            ) {
-                Text("เลือกรูป", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.weight(1f)) {
+                BetaOutlinedButton(
+                    label = "เลือกรูป",
+                    onClick = onPickPhoto,
+                    enabled = !scanning,
+                )
             }
         }
 
-        if (scanning) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
-                    color = t.accent,
-                    trackColor = t.surfaceRaised,
-                )
+        AnimatedVisibility(
+            visible = scanning,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                BetaSkeletonBox(modifier = Modifier.fillMaxWidth(), height = 84.dp, radius = BetaRadius.sm)
+                BetaSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f), height = 16.dp)
                 Text(
                     if (mode == ScanMode.LABEL && !hasGeminiKey) "กำลังอ่านฉลาก 7-11 ในเครื่อง..."
                     else "กำลังวิเคราะห์ภาพด้วย Gemini Vision...",
                     color = t.muted,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
 
-        if (scannedResult != null) {
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(t.limeSoft)
-                        .border(1.dp, t.lime.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        AnimatedVisibility(
+            visible = scannedResult != null,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
+            scannedResult?.let { res ->
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .background(t.limeSoft)
+                            .border(1.dp, t.lime.copy(alpha = 0.5f), RoundedCornerShape(BetaRadius.sm))
+                            .padding(BetaSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
                 ) {
-                    Text(
-                        "✓ เติมค่าอัตโนมัติแล้ว • ${scannedResult.name}",
-                        color = t.ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "ล้าง",
-                        color = t.muted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable(onClick = onClearScan).padding(4.dp),
-                    )
-                }
-                if (scannedJpeg != null) Photo(scannedJpeg, scannedResult.name)
-                if (scanNotice.isNotBlank()) {
-                    Text(scanNotice, color = t.lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-                if (scannedResult.note.isNotBlank()) {
-                    Text(scannedResult.note, color = t.muted, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "✓ เติมค่าอัตโนมัติแล้ว • ${res.name}",
+                            color = t.ink,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Link("ล้าง", onClearScan)
+                    }
+                    if (scannedJpeg != null) Photo(scannedJpeg, res.name)
+                    if (scanNotice.isNotBlank()) {
+                        Text(scanNotice, color = t.lime, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (res.note.isNotBlank()) {
+                        Text(res.note, color = t.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
-        } else if (scanError.isNotBlank()) {
+        }
+
+        AnimatedVisibility(
+            visible = scannedResult == null && scanError.isNotBlank(),
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(t.amberSoft)
-                        .border(1.dp, t.amber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .betaErrorShake(scanError)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .background(sem.errorContainer)
+                        .border(1.dp, sem.error.copy(alpha = 0.55f), RoundedCornerShape(BetaRadius.sm))
+                        .padding(BetaSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
             ) {
-                Text(scanError, color = t.ink, fontSize = 13.sp, lineHeight = 19.sp)
-                if (needsKeyPrompt) {
-                    Button(
-                        onClick = onOpenGeminiSettings,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent),
-                    ) {
-                        Text("ตั้งค่า Gemini API Key ในโปรไฟล์", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(scanError, color = t.ink, style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    if (needsKeyPrompt) {
+                        Box(Modifier.weight(1f)) {
+                            Action("ตั้งค่า Gemini API Key ในโปรไฟล์", onOpenGeminiSettings)
+                        }
+                    } else {
+                        Box(Modifier.weight(1f)) {
+                            BetaOutlinedButton("ลองถ่ายใหม่", onClick = onTakePhoto)
+                        }
                     }
                 }
             }
@@ -957,9 +1594,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
             Text(
                 "โหมดโค้ช",
                 color = t.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
+                style = MaterialTheme.typography.labelMedium,
             )
             TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
         }
@@ -986,28 +1621,40 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
         },
     )
 
-    // Compact Coach Mode + Intensity + Collapsible Readiness/Pre-Check Card
     val symptoms = day.obj("symptoms")
     val hasSymptom = listOf("migraine", "rib").any { symptoms.text(it) !in listOf("none", "") }
     val beforeWater = day.text("preWorkoutWater") == "true"
     var readinessOpen by rememberSaveable { mutableStateOf(hasSymptom) }
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
+    val readinessArrowRot by
+        animateFloatAsState(
+            targetValue = if (readinessOpen) 180f else 0f,
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+            label = "readinessArrow",
+        )
 
     TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
         accentBorder = if (hasSymptom) t.amber.copy(alpha = 0.6f) else null,
         padding = PaddingValues(14.dp),
     ) {
         TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
         TelemetrySegmented(listOf("เบา", "ปานกลาง", "หนัก"), level) { d.setting("level", it) }
 
-        // Collapsible readiness summary bar
+        // Collapsible readiness summary bar (>=48dp touch target + rotating chevron)
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
                     .background(t.surfaceRaised)
-                    .border(1.dp, t.borderSubtle, RoundedCornerShape(10.dp))
-                    .clickable { readinessOpen = !readinessOpen }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.sm))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        readinessOpen = !readinessOpen
+                    }
+                    .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1015,8 +1662,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                 Text(
                     "เช็กก่อนฝึก • น้ำ • เสียงนำ",
                     color = t.ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     buildString {
@@ -1027,28 +1673,39 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                         append(if (ready) "เสียงนำเปิด" else "เสียงนำปิด")
                     },
                     color = if (hasSymptom) t.amber else t.muted,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Text(if (readinessOpen) "▲" else "▼", color = t.muted, fontSize = 12.sp)
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (readinessOpen) "ย่อเช็กก่อนฝึก" else "ขยายเช็กก่อนฝึก",
+                tint = t.muted,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = readinessArrowRot },
+            )
         }
 
-        AnimatedVisibility(visible = readinessOpen) {
+        AnimatedVisibility(
+            visible = readinessOpen,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
             ) {
                 val note = day.obj("healthNotes").text("general")
                 if (note.isNotBlank()) {
-                    Text(note, color = t.muted, fontSize = 13.sp)
+                    Text(note, color = t.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 PreCheck(d, b, key)
                 HorizontalDivider(color = t.borderSubtle)
                 Row(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .heightIn(min = BetaTouchTarget.min)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
                             .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 d.edit(
                                     b,
                                     "อัปเดตแล้ว",
@@ -1065,18 +1722,19 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                     Text(
                         if (beforeWater) "✓ ดื่มน้ำก่อนฝึกแล้ว" else "เช็กน้ำก่อนฝึก",
                         color = t.ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     Switch(
                         checked = beforeWater,
                         onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             d.edit(
                                 b,
                                 "อัปเดตแล้ว",
                                 b.editDay(key, day.change("preWorkoutWater" to JsonPrimitive(it))),
                             )
                         },
+                        modifier = Modifier.semantics { contentDescription = "เช็กน้ำก่อนฝึก" },
                         colors =
                             SwitchDefaults.colors(
                                 checkedThumbColor = t.onLime,
@@ -1087,8 +1745,12 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                 Row(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { toggleVoice() }
+                            .heightIn(min = BetaTouchTarget.min)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                toggleVoice()
+                            }
                             .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1096,13 +1758,16 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                     Text(
                         if (ready) "ปิดเสียงนำ" else "เปิดเสียงนำภาษาไทยจากเครื่อง",
                         color = t.ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     Switch(
                         checked = ready,
-                        onCheckedChange = { toggleVoice() },
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            toggleVoice()
+                        },
+                        modifier = Modifier.semantics { contentDescription = "เสียงนำภาษาไทย" },
                         colors =
                             SwitchDefaults.colors(
                                 checkedThumbColor = t.onAccent,
@@ -1149,6 +1814,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
             checks = checks,
             onToggle = { id ->
                 val done = checks.text(id) == "true"
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 val next =
                     w.change(
                         "checks" to checks.change(id to JsonPrimitive(!done)),
@@ -1181,6 +1847,8 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
 @Composable
 private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     var seconds by remember(end) { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         do {
@@ -1188,7 +1856,11 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
             delay(250)
         } while (seconds > 0)
     }
-    AnimatedVisibility(visible = seconds > 0) {
+    AnimatedVisibility(
+        visible = seconds > 0,
+        enter = BetaTransitions.panelEnter(reduceMotion),
+        exit = BetaTransitions.panelExit(reduceMotion),
+    ) {
         TelemetryCard(accentBorder = t.accent, padding = PaddingValues(14.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1203,25 +1875,39 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
                     valueColor = t.accent,
                     large = true,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                    val addSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val skipSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(
                         modifier =
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            Modifier.heightIn(min = BetaTouchTarget.min)
+                                .betaPressScale(addSrc)
+                                .clip(RoundedCornerShape(BetaRadius.sm))
                                 .background(t.surfaceRaised)
-                                .border(1.dp, t.border, RoundedCornerShape(10.dp))
-                                .clickable(onClick = onAdd)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .border(1.dp, t.border, RoundedCornerShape(BetaRadius.sm))
+                                .clickable(interactionSource = addSrc, indication = null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onAdd()
+                                }
+                                .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("+15 วิ", color = t.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("+15 วิ", color = t.ink, style = MaterialTheme.typography.labelMedium)
                     }
                     Box(
                         modifier =
-                            Modifier.clip(RoundedCornerShape(10.dp))
+                            Modifier.heightIn(min = BetaTouchTarget.min)
+                                .betaPressScale(skipSrc)
+                                .clip(RoundedCornerShape(BetaRadius.sm))
                                 .background(t.accent)
-                                .clickable(onClick = onSkip)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .clickable(interactionSource = skipSrc, indication = null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSkip()
+                                }
+                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("ข้าม", color = t.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("ข้าม", color = t.onAccent, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

@@ -1,17 +1,31 @@
 package app.beta
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaTextField
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaSmoothContentSize
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -44,6 +58,8 @@ fun transaction(book: Obj, original: Obj?, values: Obj): Proposal {
 
 @Composable
 fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
+    val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
     @Composable
     fun field(id: String, initial: String = ""): MutableState<String> {
         return if (original == null && id in listOf("note", "amount", "category"))
@@ -56,55 +72,133 @@ fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
     var kind by rememberSaveable {
         mutableStateOf(if (original?.text("type") == "income") "รายรับ" else "รายจ่าย")
     }
-    Choices(listOf("รายจ่าย", "รายรับ"), kind) { kind = it }
-    OutlinedTextField(
-        amount,
-        { amount = it },
-        Modifier.fillMaxWidth(),
-        label = { Text("บาท") },
-        keyboardOptions =
-            androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-            ),
-    )
-    PhotoPicker("อ่านตัวเลขจากสลิปหรือใบเสร็จในเครื่อง", d, true) { amount = it }
-    Text("ตัวเลขอาจผิดได้ ตรวจยอดกับภาพต้นฉบับก่อนยืนยัน")
-    val fields =
+    var showMore by rememberSaveable(original) { mutableStateOf(original != null) }
+
+    val primaryFields =
         linkedMapOf(
             "category" to "หมวด",
             "note" to "บันทึก",
+        )
+    val extraFields =
+        linkedMapOf(
             "date" to "วันที่ ค.ศ. YYYY-MM-DD",
             "time" to "เวลา HH:mm",
             "sender" to "ผู้โอน",
             "recipient" to "ผู้รับ",
             "reference" to "เลขอ้างอิง",
         )
-    val states =
-        fields.mapValues { (id, label) ->
-            val value =
-                field(
-                    id,
-                    when (id) {
-                        "category" -> "อื่น ๆ"
-                        "date" -> now.toLocalDate().toString()
-                        "time" -> now.toLocalTime().withSecond(0).toString()
-                        else -> ""
-                    },
-                )
-            Entry(label, value.value) { value.value = it }
-            value
-        }
-    Action("ตรวจจำนวนเงิน") {
-        val values = states.mapValues { JsonPrimitive(it.value.value.trim()) }
-        val raw = amount
-        val type = if (kind == "รายรับ") "income" else "expense"
-        d.proposeEdit(if (original == null) "amount" else null) { book ->
-            transaction(
-                book,
-                original,
-                Obj(values)
-                    .change("type" to JsonPrimitive(type), "amount" to JsonPrimitive(satang(raw))),
+
+    val allStates =
+        (primaryFields + extraFields).mapValues { (id, _) ->
+            field(
+                id,
+                when (id) {
+                    "category" -> "อื่น ๆ"
+                    "date" -> now.toLocalDate().toString()
+                    "time" -> now.toLocalTime().withSecond(0).toString()
+                    else -> ""
+                },
             )
+        }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().betaSmoothContentSize(),
+        verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+    ) {
+        TelemetrySegmented(listOf("รายจ่าย", "รายรับ"), kind) { kind = it }
+        BetaTextField(
+            label = "บาท",
+            value = amount,
+            onValueChange = { amount = it },
+            singleLine = true,
+            keyboardOptions =
+                androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                ),
+        )
+        PhotoPicker("อ่านตัวเลขจากสลิปหรือใบเสร็จในเครื่อง", d, true) { amount = it }
+        Text(
+            "ตัวเลขอาจผิดได้ ตรวจยอดกับภาพต้นฉบับก่อนยืนยัน",
+            color = t.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        primaryFields.forEach { (id, label) ->
+            val state = allStates.getValue(id)
+            Entry(label, state.value) { state.value = it }
+        }
+
+        val arrowRot by
+            animateFloatAsState(
+                targetValue = if (showMore) 180f else 0f,
+                animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                label = "moneyMoreArrow",
+            )
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
+                    .background(t.surfaceRaised)
+                    .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.sm))
+                    .clickable { showMore = !showMore }
+                    .padding(horizontal = BetaSpacing.sm),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "รายละเอียดเพิ่มเติม (วันที่ • เวลา • ผู้โอน/รับ • เลขอ้างอิง)",
+                color = t.muted,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (showMore) "ย่อรายละเอียด" else "ขยายรายละเอียด",
+                tint = t.muted,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRot },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showMore,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.sm)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.xs),
+                ) {
+                    val dateState = allStates.getValue("date")
+                    val timeState = allStates.getValue("time")
+                    Box(Modifier.weight(1.3f)) {
+                        Entry("วันที่ ค.ศ. YYYY-MM-DD", dateState.value) { dateState.value = it }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Entry("เวลา HH:mm", timeState.value) { timeState.value = it }
+                    }
+                }
+                listOf("sender" to "ผู้โอน", "recipient" to "ผู้รับ", "reference" to "เลขอ้างอิง")
+                    .forEach { (id, label) ->
+                        val state = allStates.getValue(id)
+                        Entry(label, state.value) { state.value = it }
+                    }
+            }
+        }
+
+        Action("ตรวจจำนวนเงิน") {
+            val values = allStates.mapValues { JsonPrimitive(it.value.value.trim()) }
+            val raw = amount
+            val type = if (kind == "รายรับ") "income" else "expense"
+            d.proposeEdit(if (original == null) "amount" else null) { book ->
+                transaction(
+                    book,
+                    original,
+                    Obj(values)
+                        .change("type" to JsonPrimitive(type), "amount" to JsonPrimitive(satang(raw))),
+                )
+            }
         }
     }
 }

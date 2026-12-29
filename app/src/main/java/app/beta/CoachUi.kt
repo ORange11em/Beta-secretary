@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +26,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.beta.ui.components.BetaOutlinedButton
+import app.beta.ui.motion.BetaAnimatedCheckmark
+import app.beta.ui.motion.BetaMiniConfettiBurst
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaSmoothContentSize
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -31,6 +46,7 @@ import kotlinx.serialization.json.*
 @Composable
 fun PreCheck(d: Desk, b: Obj, key: String) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
     val day = b.day(key)
     val symptoms = day.obj("symptoms")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -39,8 +55,7 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
                 Text(
                     name,
                     color = t.muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 val labels =
                     mapOf(
@@ -59,7 +74,11 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
             }
         }
         val flagged = listOf("migraine", "rib").any { symptoms.text(it) !in listOf("none", "") }
-        AnimatedVisibility(visible = flagged) {
+        AnimatedVisibility(
+            visible = flagged,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -72,8 +91,7 @@ fun PreCheck(d: Desk, b: Obj, key: String) {
                 Text(
                     "วันนี้พักก่อนได้นะคะ ถ้าอาการหนักหรือไม่ดีขึ้นควรปรึกษาบุคลากรทางการแพทย์",
                     color = t.ink,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 Action("พักการฝึก") { d.setting("coach", "พัก") }
             }
@@ -114,6 +132,7 @@ fun Program(
     val doneCount = ids.count { checks.text(it) == "true" }
     val percent = if (ids.isEmpty()) 0 else (doneCount * 100) / ids.size
     var liveOpen by rememberSaveable { mutableStateOf(false) }
+    var completeBurst by remember { mutableIntStateOf(0) }
 
     fun save(value: Obj, msg: String) =
         d.edit(b, msg, b.editDay(key, day.change("workout" to value)))
@@ -122,6 +141,9 @@ fun Program(
         val done = checks.text(id) != "true"
         val rest = if (done) move.rest else 0
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (done && doneCount + 1 == ids.size && ids.isNotEmpty()) {
+            completeBurst += 1
+        }
         save(
             w.change(
                 "checks" to checks.change(id to JsonPrimitive(done)),
@@ -141,48 +163,54 @@ fun Program(
             routine(date.plusDays(1), b.day(date.plusDays(1).toString()).obj("workout"))
         )
 
-    // Style B Beta Workout Hero Card
-    BetaHeroCard(
-        page = "workout",
-        slot = slot,
-        badge = "วันนี้ • ${programs.getValue(program)}",
-        title =
-            when (program) {
-                "strength" -> "ฝึกแรงต้าน $sets เซต"
-                "cardio" -> "คาร์ดิโอ $rounds รอบ"
-                else -> "วันพักฟื้นกล้ามเนื้อ"
-            },
-        subtitle = "พรุ่งนี้ • $tomorrowProg",
-        actionLabel = "เริ่มโหมดฝึกสด",
-        onAction = { liveOpen = true },
-        onPortraitClick = onOpenChat,
-        accentColor = if (doneCount == ids.size && ids.isNotEmpty()) t.lime else t.accent,
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    // Style B Beta Workout Hero Card + 100% completion mini confetti
+    Box(Modifier.fillMaxWidth()) {
+        BetaHeroCard(
+            page = "workout",
+            slot = slot,
+            badge = "วันนี้ • ${programs.getValue(program)}",
+            title =
+                when (program) {
+                    "strength" -> "ฝึกแรงต้าน $sets เซต"
+                    "cardio" -> "คาร์ดิโอ $rounds รอบ"
+                    else -> "วันพักฟื้นกล้ามเนื้อ"
+                },
+            subtitle = "พรุ่งนี้ • $tomorrowProg",
+            actionLabel = "เริ่มโหมดฝึกสด",
+            onAction = { liveOpen = true },
+            onPortraitClick = onOpenChat,
+            accentColor = if (doneCount == ids.size && ids.isNotEmpty()) t.lime else t.accent,
         ) {
-            TelemetryStat(
-                label = "PROGRESS",
-                value = "$percent",
-                unit = "%",
-                valueColor = if (percent == 100) t.lime else t.ink,
-                modifier = Modifier.weight(1f),
-            )
-            Box(Modifier.width(1.dp).height(34.dp).background(t.border))
-            TelemetryStat(
-                label = "COMPLETED",
-                value = "$doneCount/${ids.size}",
-                modifier = Modifier.weight(1f),
-            )
-            Box(Modifier.width(1.dp).height(34.dp).background(t.border))
-            TelemetryStat(
-                label = "LEVEL",
-                value = level,
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TelemetryStat(
+                    label = "PROGRESS",
+                    value = "$percent",
+                    unit = "%",
+                    valueColor = if (percent == 100) t.lime else t.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.width(1.dp).height(34.dp).background(t.border))
+                TelemetryStat(
+                    label = "COMPLETED",
+                    value = "$doneCount/${ids.size}",
+                    modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.width(1.dp).height(34.dp).background(t.border))
+                TelemetryStat(
+                    label = "LEVEL",
+                    value = level,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
+        BetaMiniConfettiBurst(
+            trigger = completeBurst,
+            modifier = Modifier.matchParentSize(),
+        )
     }
 
     // Program switcher card
@@ -195,23 +223,12 @@ fun Program(
             Text(
                 "โปรแกรมวันนี้",
                 color = t.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
+                style = MaterialTheme.typography.labelSmall,
             )
             if (w.text("overrideProgramId").isNotBlank()) {
-                Text(
-                    "กลับไปตามตาราง",
-                    color = if (t.dark) Color(0xFFFF8A75) else t.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                save(Obj(w - "overrideProgramId"), "ใช้ตารางประจำสัปดาห์แล้ว")
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Link("กลับไปตามตาราง") {
+                    save(Obj(w - "overrideProgramId"), "ใช้ตารางประจำสัปดาห์แล้ว")
+                }
             }
         }
         TelemetrySegmented(programs.values.toList(), programs[program] ?: "") { label ->
@@ -315,9 +332,7 @@ fun SectionHeader(title: String) {
         Text(
             title,
             color = t.muted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.7.sp,
+            style = MaterialTheme.typography.labelSmall,
         )
     }
 }
@@ -332,6 +347,8 @@ fun MoveCard(
     onToggle: (String) -> Unit,
 ) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     val allDone = setIds.isNotEmpty() && setIds.all { checks.text(it) == "true" }
     var expanded by rememberSaveable(move.id) { mutableStateOf(false) }
     val hasRichDetails =
@@ -341,38 +358,47 @@ fun MoveCard(
             move.cue.isNotBlank() ||
             move.mistakes.isNotBlank() ||
             move.progression.isNotBlank()
+    val arrowRot by
+        animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+            label = "moveArrow",
+        )
 
     TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
         accentBorder = if (allDone) t.lime.copy(alpha = 0.65f) else null,
         padding = PaddingValues(14.dp),
     ) {
-        // Card header (tappable to expand telemetry details like the Esteban Ocon card)
+        // Card header (tappable to expand telemetry details)
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = hasRichDetails) { expanded = !expanded },
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
+                    .clickable(enabled = hasRichDetails) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        expanded = !expanded
+                    },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier =
-                    Modifier.size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                    Modifier.size(36.dp)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
                         .background(if (allDone) t.limeSoft else t.surfaceRaised)
                         .border(
                             1.dp,
                             if (allDone) t.lime.copy(alpha = 0.6f) else t.border,
-                            RoundedCornerShape(9.dp),
+                            RoundedCornerShape(BetaRadius.sm),
                         ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     sectorCode,
                     color = if (allDone) t.lime else t.ink,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -383,21 +409,18 @@ fun MoveCard(
                     Text(
                         move.title,
                         color = t.ink,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (highlightedBadge != null) {
                         Text(
                             highlightedBadge,
                             color = t.onLime,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
                             modifier =
-                                Modifier.clip(RoundedCornerShape(5.dp))
+                                Modifier.clip(RoundedCornerShape(6.dp))
                                     .background(t.lime)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
                         )
                     }
                 }
@@ -406,15 +429,14 @@ fun MoveCard(
                         Text(
                             "พัก ${move.rest} วิ",
                             color = t.muted,
-                            fontSize = 12.sp,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                     if (move.tempo.isNotBlank()) {
                         Text(
                             move.tempo.substringBefore(" ("),
                             color = t.muted,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -422,11 +444,11 @@ fun MoveCard(
                 }
             }
             if (hasRichDetails) {
-                Text(
-                    if (expanded) "▲" else "▼",
-                    color = t.muted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(4.dp),
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = if (expanded) "ย่อรายละเอียดท่าฝึก" else "ขยายรายละเอียดท่าฝึก",
+                    tint = t.muted,
+                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRot },
                 )
             }
         }
@@ -434,66 +456,79 @@ fun MoveCard(
         // Expandable Exercise Details
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(200)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
         ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (t.dark) Color(0xFF10131A) else t.surfaceRaised)
-                        .border(1.dp, t.borderSubtle, RoundedCornerShape(12.dp))
-                        .padding(12.dp),
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .background(if (t.dark) t.bg.copy(alpha = 0.7f) else t.surfaceRaised)
+                        .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.sm))
+                        .padding(BetaSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 if (move.help.isNotBlank()) DetailRow("วิธีทำ", move.help)
                 if (move.muscles.isNotBlank()) DetailRow("กล้ามเนื้อ", move.muscles, t.lime)
-                if (move.cue.isNotBlank()) DetailRow("จุดที่ควรรู้สึก", move.cue, t.accent)
+                if (move.cue.isNotBlank()) DetailRow("จุดที่ควรรู้สึก", move.cue, BetaThemeTokens.semantic.accentText)
                 if (move.mistakes.isNotBlank()) DetailRow("ระวัง", move.mistakes, t.amber)
                 if (move.progression.isNotBlank()) DetailRow("ปรับระดับ", move.progression)
             }
         }
 
-        // Tactile Set Completion Pills
+        // Tactile Set Completion Pills (>=48dp touch height + animated checkmark draw)
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
             setIds.forEachIndexed { idx, id ->
                 val done = checks.text(id) == "true"
-                val label = (if (done) "✓ " else "") + if (setIds.size == 1) "ทำแล้ว" else "เซต ${idx + 1}"
+                val setLabel = if (setIds.size == 1) "ทำแล้ว" else "เซต ${idx + 1}"
+                val pillSrc = remember(id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val bg by
                     animateColorAsState(
-                        if (done) t.lime else t.surfaceRaised,
-                        tween(180),
+                        targetValue = if (done) t.lime else t.surfaceRaised,
+                        animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                         label = "setBg",
                     )
                 val fg by
                     animateColorAsState(
-                        if (done) t.onLime else t.ink,
-                        tween(180),
+                        targetValue = if (done) t.onLime else t.ink,
+                        animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                         label = "setFg",
                     )
-                Box(
+                Row(
                     modifier =
-                        Modifier.heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                        Modifier.heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(pillSrc)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
                             .background(bg)
                             .border(
                                 1.dp,
                                 if (done) t.lime else t.border,
-                                RoundedCornerShape(10.dp),
+                                RoundedCornerShape(BetaRadius.sm),
                             )
-                            .clickable { onToggle(id) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
+                            .clickable(
+                                interactionSource = pillSrc,
+                                indication = null,
+                            ) { onToggle(id) }
+                            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (done) {
+                        BetaAnimatedCheckmark(
+                            checked = true,
+                            size = 16.dp,
+                            color = fg,
+                            strokeWidth = 2.2.dp,
+                        )
+                    }
                     Text(
-                        label,
+                        setLabel,
                         color = fg,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     )
                 }
             }
@@ -508,11 +543,9 @@ private fun DetailRow(label: String, body: String, accent: Color = telemetry.mut
         Text(
             label,
             color = accent,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
+            style = MaterialTheme.typography.labelSmall,
         )
-        Text(body, color = t.ink.copy(alpha = 0.92f), fontSize = 13.sp, lineHeight = 19.sp)
+        Text(body, color = t.ink.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -557,8 +590,7 @@ fun Circuit(w: Obj, goal: Int, save: (Obj, String) -> Unit, say: (String) -> Uni
             Text(
                 "บันทึกแล้ว $recorded รอบ",
                 color = t.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
 
@@ -581,13 +613,12 @@ fun Circuit(w: Obj, goal: Int, save: (Obj, String) -> Unit, say: (String) -> Uni
             Text(
                 stage.name,
                 color = t.ink,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
             )
             Text(
                 "$target รอบ • ขยับ 45 วินาที พัก 15 วินาที",
                 color = t.muted,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
 
@@ -720,16 +751,12 @@ fun LiveWorkoutSheet(
                         Text(
                             "SESSION PROGRESS",
                             color = t.muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp,
+                            style = MaterialTheme.typography.labelSmall,
                         )
                         Text(
                             "$doneCount / ${ids.size}",
                             color = t.lime,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                     LinearProgressIndicator(
@@ -740,7 +767,12 @@ fun LiveWorkoutSheet(
                     )
                 }
 
-                // Giant Telemetry Timer Ring
+                // Giant Telemetry Timer Ring + 100% completion confetti
+                val reduceMotion = BetaThemeTokens.reduceMotion
+                var liveBurst by remember { mutableIntStateOf(0) }
+                LaunchedEffect(currentMove == null && ids.isNotEmpty()) {
+                    if (currentMove == null && ids.isNotEmpty()) liveBurst += 1
+                }
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val isResting = restLeft > 0L
                     CircularTelemetryTimer(
@@ -764,53 +796,52 @@ fun LiveWorkoutSheet(
                             },
                         accent = if (isResting) t.accent else t.lime,
                     )
+                    BetaMiniConfettiBurst(
+                        trigger = liveBurst,
+                        modifier = Modifier.size(220.dp),
+                    )
                 }
 
                 if (currentMove != null && nextSetId != null) {
-                    TelemetryCard(accentBorder = t.border) {
-                        Text(
-                            "CURRENT EXERCISE",
-                            color = t.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp,
-                        )
-                        Title(currentMove.title)
-                        val hintText = currentMove.cue.ifBlank { currentMove.help }
-                        if (hintText.isNotBlank()) {
-                            Text(hintText, color = t.muted, fontSize = 13.sp, lineHeight = 20.sp)
-                        }
-                        if (currentMove.tempo.isNotBlank()) {
+                    AnimatedContent(
+                        targetState = currentMove,
+                        transitionSpec = {
+                            BetaTransitions.sharedAxisXEnter(true, reduceMotion) togetherWith
+                                BetaTransitions.sharedAxisXExit(true, reduceMotion)
+                        },
+                        label = "liveMoveSlide",
+                    ) { moveNow ->
+                        TelemetryCard(accentBorder = t.border) {
                             Text(
-                                "จังหวะ • ${currentMove.tempo}",
-                                color = t.lime,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                "CURRENT EXERCISE",
+                                color = BetaThemeTokens.semantic.accentText,
+                                style = MaterialTheme.typography.labelSmall,
                             )
+                            Title(moveNow.title)
+                            val hintText = moveNow.cue.ifBlank { moveNow.help }
+                            if (hintText.isNotBlank()) {
+                                Text(hintText, color = t.muted, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (moveNow.tempo.isNotBlank()) {
+                                Text(
+                                    "จังหวะ • ${moveNow.tempo}",
+                                    color = t.lime,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
 
                     if (restLeft > 0L) {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                         ) {
-                            OutlinedButton(
-                                onClick = { onAdjustRest(15000L) },
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, t.border),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
-                            ) {
-                                Text("+15 วินาที", fontWeight = FontWeight.Bold)
+                            Box(Modifier.weight(1f)) {
+                                BetaOutlinedButton("+15 วินาที", onClick = { onAdjustRest(15000L) })
                             }
-                            Button(
-                                onClick = { onAdjustRest(0L) },
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = t.accent),
-                            ) {
-                                Text("ข้ามพัก", fontWeight = FontWeight.Bold)
+                            Box(Modifier.weight(1f)) {
+                                Action("ข้ามพัก") { onAdjustRest(0L) }
                             }
                         }
                     } else {
@@ -821,22 +852,21 @@ fun LiveWorkoutSheet(
                         Row(
                             modifier =
                                 Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(BetaRadius.sm))
                                     .background(t.surface)
-                                    .border(1.dp, t.borderSubtle, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.sm))
+                                    .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("ถัดไป", color = t.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("ถัดไป", color = t.muted, style = MaterialTheme.typography.labelSmall)
                             Text(
                                 nextMovePreview.title,
                                 color = t.ink,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 12.dp),
+                                modifier = Modifier.padding(start = BetaSpacing.sm),
                             )
                         }
                     }
@@ -858,7 +888,15 @@ private tailrec fun Context.findActivity(): Activity? =
 @Composable
 fun MealSets(n: Obj, save: (Obj) -> Unit) {
     val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     var open by rememberSaveable { mutableStateOf(false) }
+    val arrowRot by
+        animateFloatAsState(
+            targetValue = if (open) 180f else 0f,
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+            label = "mealSetArrow",
+        )
     fun update(key: String, value: JsonElement) = save(n.change(key to value))
     @Composable
     fun options(key: String, labels: Map<String, String>) {
@@ -872,39 +910,69 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
         val flags = n.obj(key)
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
             labels.forEach { (id, name) ->
                 val on = flags.text(id) == "true"
-                Box(
+                val src = remember(id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val bg by
+                    animateColorAsState(
+                        targetValue = if (on) t.limeSoft else t.surfaceRaised,
+                        animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                        label = "mealFlagBg",
+                    )
+                Row(
                     modifier =
-                        Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (on) t.limeSoft else t.surfaceRaised)
+                        Modifier.heightIn(min = BetaTouchTarget.min)
+                            .betaPressScale(src)
+                            .clip(RoundedCornerShape(BetaRadius.sm))
+                            .background(bg)
                             .border(
                                 1.dp,
-                                if (on) t.lime.copy(alpha = 0.6f) else t.border,
-                                RoundedCornerShape(10.dp),
+                                if (on) t.lime.copy(alpha = 0.65f) else t.border,
+                                RoundedCornerShape(BetaRadius.sm),
                             )
-                            .clickable { update(key, flags.change(id to JsonPrimitive(!on))) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clickable(interactionSource = src, indication = null) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                update(key, flags.change(id to JsonPrimitive(!on)))
+                            }
+                            .padding(horizontal = BetaSpacing.sm + 2.dp, vertical = BetaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (on) {
+                        BetaAnimatedCheckmark(
+                            checked = true,
+                            size = 16.dp,
+                            color = t.lime,
+                            strokeWidth = 2.2.dp,
+                        )
+                    } else {
+                        Text("＋", color = t.muted, style = MaterialTheme.typography.labelMedium)
+                    }
                     Text(
-                        (if (on) "✓ " else "＋ ") + name,
+                        name,
                         color = if (on) t.lime else t.ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }
         }
     }
-    TelemetryCard(padding = PaddingValues(14.dp)) {
+    TelemetryCard(
+        modifier = Modifier.betaSmoothContentSize(),
+        padding = PaddingValues(14.dp),
+    ) {
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { open = !open }
+                    .heightIn(min = BetaTouchTarget.min)
+                    .clip(RoundedCornerShape(BetaRadius.sm))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        open = !open
+                    }
                     .padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -912,15 +980,23 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
             Text(
                 if (open) "ย่อชุดอาหาร" else "เลือกชุดมื้อกลางวันและเย็น",
                 color = t.ink,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
             )
-            Text(if (open) "▲" else "▼", color = t.muted, fontSize = 12.sp)
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (open) "ย่อชุดอาหาร" else "ขยายชุดอาหาร",
+                tint = t.muted,
+                modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRot },
+            )
         }
-        AnimatedVisibility(visible = open) {
+        AnimatedVisibility(
+            visible = open,
+            enter = BetaTransitions.panelEnter(reduceMotion),
+            exit = BetaTransitions.panelExit(reduceMotion),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
             ) {
                 Tag("มื้อกลางวัน • แตะอีกครั้งเพื่อเอาออก")
                 options("noodle", noodles.mapValues { it.value.label })
@@ -934,7 +1010,11 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                 Link((if (bloated) "✓ " else "") + "รู้สึกบวมหลังอาหาร") {
                     update("sodiumBloated", JsonPrimitive(!bloated))
                 }
-                if (bloated)
+                AnimatedVisibility(
+                    visible = bloated,
+                    enter = BetaTransitions.panelEnter(reduceMotion),
+                    exit = BetaTransitions.panelExit(reduceMotion),
+                ) {
                     flags(
                         "recovery",
                         mapOf(
@@ -943,6 +1023,7 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                             "recSteps" to "เดินเบา ๆ",
                         ),
                     )
+                }
             }
         }
     }
