@@ -221,94 +221,168 @@ fun ServiceButton(d: Desk, feature: Feature, message: String, jpeg: String? = nu
     val server = prefs["server"].orEmpty()
     val paired = remember(server) { DeviceStore(context).current() }
     val on = paired != null && server == paired.url && prefs["consent-" + feature.name] == server
+    val t = telemetry
+    val reduceMotion = app.beta.ui.theme.BetaThemeTokens.reduceMotion
     key(message, jpeg, server, on) {
         val scope = rememberCoroutineScope()
         var reply by remember { mutableStateOf("") }
+        var replySeq by remember { mutableIntStateOf(0) }
         var busy by remember { mutableStateOf(false) }
         var review by remember { mutableStateOf(false) }
         var external by remember { mutableStateOf(jpeg != null) }
-        if (!busy && jpeg == null && feature in listOf(Feature.CHAT, Feature.FOOD)) {
-            Link(if (feature == Feature.FOOD) "ประเมินอาหารในเครื่อง" else "ถาม AI ในเครื่อง") {
-                busy = true
-                scope.launch {
-                    try {
-                        reply = LocalAI.answer(context, message, feature == Feature.FOOD)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        reply = "ยังอ่านโมเดลในเครื่องไม่ได้"
-                    } finally {
-                        busy = false
-                    }
-                }
-            }
-        }
-        if (on && !busy)
-            Link(feature.label + " • เซิร์ฟเวอร์") {
-                external = jpeg != null
-                review = true
-            }
-        if (busy) LinearProgressIndicator()
-        if (review && paired != null)
-            AlertDialog(
-                onDismissRequest = { review = false },
-                title = { Title(feature.label) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text("ส่งเฉพาะข้อมูลต่อไปนี้ไปยัง $server")
-                        if (message.isNotBlank()) Text(message)
-                        if (jpeg != null) Photo(jpeg, "รูปที่จะส่ง")
-                        if (feature != Feature.SEARCH && jpeg == null)
-                            Link((if (external) "✓ " else "") + "ใช้โมเดลภายนอกของเซิร์ฟเวอร์") {
-                                external = !external
-                            }
-                        if (external)
-                            Text(
-                                "เซิร์ฟเวอร์จะส่งข้อมูลนี้ต่อไปยังผู้ให้บริการโมเดลที่ตั้งค่าไว้ ตรวจว่าคุณยอมรับวิธีใช้ข้อมูลก่อนส่ง"
-                            )
-                        else Text("ประมวลผลด้วยโมเดลและคู่มือที่อยู่บนเซิร์ฟเวอร์")
-                    }
-                },
-                confirmButton = {
-                    Link(if (external) "ยินยอมให้ส่งต่อครั้งนี้" else "อนุญาตและส่งครั้งนี้") {
-                        review = false
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!busy && jpeg == null && feature in listOf(Feature.CHAT, Feature.FOOD)) {
+                app.beta.ui.components.BetaChip(
+                    label = if (feature == Feature.FOOD) "ประเมินอาหารในเครื่อง" else "ถาม AI ในเครื่อง",
+                    selected = false,
+                    onClick = {
                         busy = true
                         scope.launch {
                             try {
-                                val current = d.options.value.orEmpty()
-                                check(current["server"] == paired.url)
-                                reply =
-                                    ask(
-                                        HttpsAssistant(DeviceStore(context), paired, external),
-                                        current,
-                                        feature,
-                                        message,
-                                        jpeg,
-                                    )
+                                reply = LocalAI.answer(context, message, feature == Feature.FOOD)
+                                replySeq += 1
                             } catch (e: CancellationException) {
                                 throw e
-                            } catch (e: GatewayError) {
-                                reply =
-                                    when (e.status) {
-                                        401 -> "การจับคู่หมดอายุ กรุณาจับคู่ใหม่"
-                                        503 ->
-                                            "เซิร์ฟเวอร์ยังไม่ได้เปิดโมเดลภายนอก ใช้ข้อความในเครื่องได้ค่ะ"
-                                        else -> "บริการไม่พร้อม ลองใหม่อีกครั้งค่ะ"
-                                    }
                             } catch (_: Exception) {
-                                reply = "ติดต่อบริการไม่ได้ ใช้สมุดในเครื่องต่อได้ค่ะ"
+                                reply = "ยังอ่านโมเดลในเครื่องไม่ได้"
+                                replySeq += 1
                             } finally {
                                 busy = false
                             }
                         }
+                    },
+                )
+            }
+            if (on && !busy) {
+                app.beta.ui.components.BetaChip(
+                    label = feature.label + " • เซิร์ฟเวอร์",
+                    selected = false,
+                    onClick = {
+                        external = jpeg != null
+                        review = true
+                    },
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = busy,
+            enter = app.beta.ui.motion.BetaTransitions.panelEnter(reduceMotion),
+            exit = app.beta.ui.motion.BetaTransitions.panelExit(reduceMotion),
+        ) {
+            app.beta.ui.components.BetaCard(
+                padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                accentBorder = t.accent.copy(alpha = 0.45f),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    app.beta.ui.motion.BetaTypingDots(color = t.accent)
+                    Text(
+                        text = "เบต้ากำลังคิดคำตอบ...",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
+        if (review && paired != null) {
+            app.beta.ui.components.BetaDialog(
+                onDismissRequest = { review = false },
+                title = feature.label,
+                confirmLabel = if (external) "ยินยอมให้ส่งต่อครั้งนี้" else "อนุญาตและส่งครั้งนี้",
+                onConfirm = {
+                    review = false
+                    busy = true
+                    scope.launch {
+                        try {
+                            val current = d.options.value.orEmpty()
+                            check(current["server"] == paired.url)
+                            reply =
+                                ask(
+                                    HttpsAssistant(DeviceStore(context), paired, external),
+                                    current,
+                                    feature,
+                                    message,
+                                    jpeg,
+                                )
+                            replySeq += 1
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: GatewayError) {
+                            reply =
+                                when (e.status) {
+                                    401 -> "การจับคู่หมดอายุ กรุณาจับคู่ใหม่"
+                                    503 ->
+                                        "เซิร์ฟเวอร์ยังไม่ได้เปิดโมเดลภายนอก ใช้ข้อความในเครื่องได้ค่ะ"
+                                    else -> "บริการไม่พร้อม ลองใหม่อีกครั้งค่ะ"
+                                }
+                            replySeq += 1
+                        } catch (_: Exception) {
+                            reply = "ติดต่อบริการไม่ได้ ใช้สมุดในเครื่องต่อได้ค่ะ"
+                            replySeq += 1
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
-                dismissButton = { Link("ยกเลิก") { review = false } },
-            )
-        if (reply.isNotBlank()) {
-            Tag("คำตอบ • ตรวจข้อมูลก่อนใช้ ไม่มีการบันทึกอัตโนมัติ")
-            Text(reply)
-            Link("ล้างคำตอบ") { reply = "" }
+                dismissLabel = "ยกเลิก",
+                onDismiss = { review = false },
+            ) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.xs),
+                ) {
+                    Text(
+                        "ส่งเฉพาะข้อมูลต่อไปนี้ไปยัง $server",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.muted,
+                    )
+                    if (message.isNotBlank()) {
+                        Text(message, style = MaterialTheme.typography.bodyMedium, color = t.ink)
+                    }
+                    if (jpeg != null) Photo(jpeg, "รูปที่จะส่ง")
+                    if (feature != Feature.SEARCH && jpeg == null) {
+                        Link((if (external) "✓ " else "") + "ใช้โมเดลภายนอกของเซิร์ฟเวอร์") {
+                            external = !external
+                        }
+                    }
+                    Text(
+                        if (external)
+                            "เซิร์ฟเวอร์จะส่งข้อมูลนี้ต่อไปยังผู้ให้บริการโมเดลที่ตั้งค่าไว้ ตรวจว่าคุณยอมรับวิธีใช้ข้อมูลก่อนส่ง"
+                        else "ประมวลผลด้วยโมเดลและคู่มือที่อยู่บนเซิร์ฟเวอร์",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.muted,
+                    )
+                }
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = reply.isNotBlank(),
+            enter = app.beta.ui.motion.BetaTransitions.panelEnter(reduceMotion),
+            exit = app.beta.ui.motion.BetaTransitions.panelExit(reduceMotion),
+        ) {
+            app.beta.ui.components.BetaCard(
+                accentBorder = t.accent.copy(alpha = 0.45f),
+                padding = PaddingValues(app.beta.ui.theme.BetaSpacing.md),
+            ) {
+                Tag("คำตอบ • ตรวจข้อมูลก่อนใช้ ไม่มีการบันทึกอัตโนมัติ")
+                app.beta.ui.motion.BetaStreamingText(
+                    text = reply,
+                    streamKey = replySeq,
+                    color = t.ink,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Link("ล้างคำตอบ") { reply = "" }
+            }
         }
     }
 }
@@ -322,28 +396,39 @@ fun PushInbox() {
     LaunchedEffect(recent) { rows = withContext(Dispatchers.IO) { store.inbox() } }
     if (rows.isEmpty()) return
     var show by remember { mutableStateOf(false) }
-    Link("กล่อง Push • " + rows.first().label) { show = true }
-    if (show)
-        AlertDialog(
+    app.beta.ui.components.BetaChip(
+        label = "กล่อง Push • " + rows.first().label,
+        selected = true,
+        onClick = { show = true },
+    )
+    if (show) {
+        app.beta.ui.components.BetaDialog(
             onDismissRequest = { show = false },
-            title = { Title("Push ล่าสุดในเครื่อง") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    for (row in rows) Text(
+            title = "Push ล่าสุดในเครื่อง",
+            confirmLabel = "ปิด",
+            onConfirm = { show = false },
+            dismissLabel = "ล้างกล่อง Push",
+            onDismiss = {
+                store.clearInbox()
+                rows = emptyList()
+                show = false
+            },
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(app.beta.ui.theme.BetaSpacing.xs),
+            ) {
+                for (row in rows) {
+                    Text(
                         "${row.id} • ${row.label}",
-                        Modifier.padding(vertical = 6.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = telemetry.ink,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
-            },
-            confirmButton = { Link("ปิด") { show = false } },
-            dismissButton = {
-                Link("ล้างกล่อง Push") {
-                    store.clearInbox()
-                    rows = emptyList()
-                    show = false
-                }
-            },
-        )
+            }
+        }
+    }
 }
 
 @Composable

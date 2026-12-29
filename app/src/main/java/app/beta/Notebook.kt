@@ -10,6 +10,9 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,13 +29,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
 import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaChip
 import app.beta.ui.components.BetaEmptyState
 import app.beta.ui.components.BetaOutlinedButton
+import app.beta.ui.components.BetaPrimaryButton
+import app.beta.ui.components.BetaTextField
+import app.beta.ui.motion.BetaBreathingAura
 import app.beta.ui.motion.BetaCountdownRing
 import app.beta.ui.motion.BetaMotionDuration
 import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.BetaStreamingText
+import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.BetaTypingDots
 import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.motion.betaStaggeredItem
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
@@ -562,12 +573,22 @@ fun Chat(
     slot: Int,
     model: ReadModel,
 ) {
+    val t = telemetry
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
+    val busy by d.busy.collectAsStateWithLifecycle()
     var message by draft(d, "chat")
     var operation by rememberSaveable { mutableStateOf(opId()) }
     val nearest = remember(model, now) { model.near(now) }
     val gap = nearest?.let { Duration.between(now, it.start()).toMinutes() }
-    Stack {
-        Tag("คำสั่งในเครื่อง • " + titles[context])
+    val latestReply = prefs["reply"] ?: "ยังไม่มีข้อความ"
+    val hasReply = !prefs["reply"].isNullOrBlank()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+    ) {
+        // 1. Assistant Header Card with Breathing / Thinking Aura
         val hint =
             when {
                 gap != null && gap in 6..60 ->
@@ -583,31 +604,236 @@ fun Chat(
                 context == "plan" -> "ลองพิมพ์ “พรุ่งนี้เก้าโมงเตือนส่งงาน” ดูนะคะ"
                 else -> "บอกเบต้าได้เลยค่ะ เช่น ดื่มน้ำไป 2 ขวด ขวดละ 600 มล."
             }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Portrait("chat", slot, 92)
-            Text(hint, Modifier.weight(1f))
-        }
-        PushInbox()
-        Entry("ข้อความถึงเบต้า", message) {
-            message = it
-            operation = opId()
-        }
-        Action("ส่ง") {
-            if (message.isNotBlank()) d.send(message, LocalDateTime.now(), operation = operation)
-        }
-        if (message.isNotBlank()) {
-            ServiceButton(d, Feature.CHAT, message)
-            ServiceButton(d, Feature.SEARCH, message)
-        }
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(Modifier.fillMaxWidth()) {
-            listOf("ตารางวันนี้", "สรุปสัปดาห์", "อาหารวันนี้", "ท่านั่งยังไง", "แต่งตัวยังไง")
-                .forEach { label -> Link(label) { d.send(label, LocalDateTime.now()) } }
-        }
-        Tag("กล่องข้อความ • คำตอบล่าสุด")
-        Text(prefs["reply"] ?: "ยังไม่มีข้อความ")
 
-        Text("การเงินและการเปลี่ยนนัดจะถามก่อนบันทึกเสมอ")
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(0, "chat-header"),
+            accentBorder = if (busy) t.accent.copy(alpha = 0.65f) else null,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BetaBreathingAura(
+                    thinking = busy,
+                    modifier = Modifier.size(86.dp),
+                    accentColor = t.accent,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.size(76.dp)
+                                .clip(CircleShape)
+                                .background(t.surfaceRaised),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Portrait("chat", slot, 76)
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xxs),
+                ) {
+                    LiveBadge(
+                        label =
+                            if (busy) "เบต้ากำลังประมวลผล..."
+                            else "คำสั่งในเครื่อง • " + titles[context],
+                        active = true,
+                    )
+                    Text(
+                        text = hint,
+                        color = t.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            PushInbox()
+        }
+
+        // 2. Latest Reply Bubble (streaming word-by-word + 3-dot wave when thinking)
+        Box(Modifier.fillMaxWidth().betaStaggeredItem(1, "chat-latest")) {
+            val bubbleShape =
+                RoundedCornerShape(
+                    topStart = 4.dp,
+                    topEnd = BetaRadius.lg,
+                    bottomEnd = BetaRadius.lg,
+                    bottomStart = BetaRadius.lg,
+                )
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .betaSmoothContentSize()
+                        .clip(bubbleShape)
+                        .background(t.surfaceRaised, bubbleShape)
+                        .border(1.dp, t.border, bubbleShape)
+                        .padding(BetaSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                Tag("กล่องข้อความ • คำตอบล่าสุด")
+                AnimatedContent(
+                    targetState = busy to latestReply,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                fadeOut(tween(BetaMotionDuration.reducedFade))
+                        } else {
+                            (fadeIn(
+                                tween(
+                                    BetaMotionDuration.medium,
+                                    easing = BetaMotionEasing.EmphasizedEnter,
+                                )
+                            ) +
+                                slideInVertically(
+                                    BetaMotionSpec.tactileSpring(false)
+                                ) { it / 3 }) togetherWith
+                                fadeOut(
+                                    tween(
+                                        BetaMotionDuration.short,
+                                        easing = BetaMotionEasing.EmphasizedExit,
+                                    )
+                                )
+                        }
+                    },
+                    label = "chatLatestReply",
+                ) { (isThinking, replyText) ->
+                    if (isThinking) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                        ) {
+                            BetaTypingDots(color = t.accent)
+                            Text(
+                                "กำลังตรวจสอบคำสั่ง...",
+                                color = t.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    } else if (hasReply) {
+                        BetaStreamingText(
+                            text = replyText,
+                            streamKey = replyText,
+                            color = t.ink,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    } else {
+                        Text(
+                            text = replyText,
+                            color = t.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Auto-expanding Composer Card + Morphing Send Button
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(2, "chat-composer").betaSmoothContentSize(),
+        ) {
+            BetaTextField(
+                label = "ข้อความถึงเบต้า",
+                value = message,
+                onValueChange = {
+                    message = it
+                    operation = opId()
+                },
+                minLines = 1,
+                maxLines = 5,
+            )
+
+            val hasText = message.isNotBlank()
+            val sendSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (hasText) d.send(message, LocalDateTime.now(), operation = operation)
+                },
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.buttonHeight)
+                        .betaPressScale(sendSrc),
+                interactionSource = sendSrc,
+                shape = RoundedCornerShape(BetaRadius.md),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = if (hasText) t.accent else t.surfaceRaised,
+                        contentColor = if (hasText) t.onAccent else t.ink,
+                    ),
+            ) {
+                AnimatedContent(
+                    targetState = hasText,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                fadeOut(tween(BetaMotionDuration.reducedFade))
+                        } else {
+                            (scaleIn(
+                                initialScale = 0.72f,
+                                animationSpec =
+                                    tween(
+                                        BetaMotionDuration.short,
+                                        easing = BetaMotionEasing.EmphasizedEnter,
+                                    ),
+                            ) + fadeIn(tween(BetaMotionDuration.short))) togetherWith
+                                (scaleOut(
+                                    targetScale = 0.72f,
+                                    animationSpec = tween(BetaMotionDuration.short),
+                                ) + fadeOut(tween(BetaMotionDuration.short)))
+                        }
+                    },
+                    label = "sendMorph",
+                ) { readyToSend ->
+                    Icon(
+                        imageVector =
+                            if (readyToSend) Icons.AutoMirrored.Outlined.Send
+                            else Icons.Outlined.Create,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(BetaSpacing.xs))
+                Text("ส่ง", style = MaterialTheme.typography.labelLarge)
+            }
+
+            AnimatedVisibility(
+                visible = hasText,
+                enter = BetaTransitions.panelEnter(reduceMotion),
+                exit = BetaTransitions.panelExit(reduceMotion),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                    ServiceButton(d, Feature.CHAT, message)
+                    ServiceButton(d, Feature.SEARCH, message)
+                }
+            }
+
+            Text(
+                "การเงินและการเปลี่ยนนัดจะถามก่อนบันทึกเสมอ",
+                color = t.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        // 4. Quick-Prompt Suggestion Chips
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(3, "chat-prompts"),
+            padding = PaddingValues(BetaSpacing.sm + 2.dp),
+        ) {
+            Tag("คำสั่งด่วน")
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+            ) {
+                listOf("ตารางวันนี้", "สรุปสัปดาห์", "อาหารวันนี้", "ท่านั่งยังไง", "แต่งตัวยังไง")
+                    .forEach { label ->
+                        BetaChip(
+                            label = label,
+                            selected = false,
+                            onClick = { d.send(label, LocalDateTime.now()) },
+                        )
+                    }
+            }
+        }
     }
 }
 
@@ -787,38 +1013,87 @@ fun BackupScreen(d: Desk, b: Obj, go: Go) {
 
 fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: Go) {
     val list = model.chat(now.toLocalDate())
-    if (list.isNotEmpty()) item("agenda") { Title("วันนี้และพรุ่งนี้") }
-    items(list, key = { "slot-" + it.text("id") }) { e ->
-        Column(Modifier.animateItem(placementSpec = tween(240))) {
-            AnimatedContent(e.text("date") + " • " + e.text("startTime"), label = "meeting") {
-                Tag(it)
-            }
-            Link(e.text("title")) {
+    if (list.isNotEmpty()) item("agenda") { SectionHeader("วันนี้และพรุ่งนี้") }
+    itemsIndexed(list, key = { _, it -> "slot-" + it.text("id") }) { idx, e ->
+        Box(
+            Modifier.animateItem(
+                    placementSpec =
+                        tween(BetaMotionDuration.medium, easing = BetaMotionEasing.EmphasizedEnter)
+                )
+                .betaStaggeredItem(idx, "chat-slot-" + e.text("id"))
+        ) {
+            Timeline(e) {
                 d.setting("viewDate", e.text("date"))
                 go("plan")
             }
         }
     }
     val messages = model.messages
-    if (messages.isNotEmpty()) item("history") { Title("ประวัติคำสั่ง") }
-    items(messages, key = { "msg-" + it.text("id") }, contentType = { "chatLine" }) { row ->
-        val accent = colors.primary
-        Text(
-            remember(row, accent) {
-                buildAnnotatedString {
-                    append(row.text("message"))
-                    append("\n")
-                    withStyle(
-                        SpanStyle(
-                            color = accent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    ) {
-                        append(row.text("reply"))
-                    }
+    if (messages.isNotEmpty()) item("history") { SectionHeader("ประวัติคำสั่ง") }
+    itemsIndexed(
+        messages,
+        key = { _, it -> "msg-" + it.text("id") },
+        contentType = { _, _ -> "chatLine" },
+    ) { idx, row ->
+        val t = telemetry
+        val userShape =
+            RoundedCornerShape(
+                topStart = BetaRadius.lg,
+                topEnd = 4.dp,
+                bottomStart = BetaRadius.lg,
+                bottomEnd = BetaRadius.lg,
+            )
+        val betaShape =
+            RoundedCornerShape(
+                topStart = 4.dp,
+                topEnd = BetaRadius.lg,
+                bottomStart = BetaRadius.lg,
+                bottomEnd = BetaRadius.lg,
+            )
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .animateItem(
+                        placementSpec =
+                            tween(
+                                BetaMotionDuration.medium,
+                                easing = BetaMotionEasing.EmphasizedEnter,
+                            )
+                    )
+                    .betaStaggeredItem(idx, "msg-bubble-" + row.text("id")),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    modifier =
+                        Modifier.widthIn(max = 290.dp)
+                            .clip(userShape)
+                            .background(t.accent, userShape)
+                            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm)
+                ) {
+                    Text(
+                        text = row.text("message"),
+                        color = t.onAccent,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
-        )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                Box(
+                    modifier =
+                        Modifier.widthIn(max = 300.dp)
+                            .clip(betaShape)
+                            .background(t.surfaceRaised, betaShape)
+                            .border(1.dp, t.borderSubtle, betaShape)
+                            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm)
+                ) {
+                    Text(
+                        text = row.text("reply"),
+                        color = t.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
     }
 }
