@@ -224,36 +224,113 @@ fun LazyListScope.module(
                 d.edit(b, msg, b.editDay(key, day.change(*fields)))
             when (page) {
                 "water" -> {
+                    val t = telemetry
+                    val sem = BetaThemeTokens.semantic
+                    val reduceMotion = BetaThemeTokens.reduceMotion
                     val qty = day.number("waterMl")
+                    val bottleSaved = b.text("bottleMl").toIntOrNull()?.takeIf { it in 1..9999 }
                     val fill by
                         animateFloatAsState(
-                            (qty % 1000).toFloat() / 1000,
-                            tween(230),
+                            targetValue = (qty % 1000).toFloat() / 1000f,
+                            animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
                             label = "water",
                         )
-                    Title(
-                        if ("waterMl" in day && day["waterMl"] != JsonNull) "$qty มล."
-                        else "ยังไม่ได้บันทึก"
-                    )
-                    Text("ครบ ${qty/1000} ลิตร • ส่วนที่เพิ่ม ${qty%1000} มล.")
-                    LinearProgressIndicator({ fill }, Modifier.fillMaxWidth().height(10.dp))
-                    var ml by draft(d, "drink", "250")
-                    Entry("ปริมาณ (มล.)", ml) { ml = it }
-                    val drinkId = rememberSaveable(ml, key) { opId() }
-                    Action("เพิ่มน้ำดื่ม") {
-                        if (ml.isNotBlank())
-                            d.send("ดื่มน้ำ $ml มล.", LocalDateTime.now(), false, drinkId)
+                    var prevLiters by remember { mutableLongStateOf(qty / 1000L) }
+                    var burst by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(qty) {
+                        val liters = qty / 1000L
+                        if (liters > prevLiters) burst += 1
+                        prevLiters = liters
                     }
-                    var size by
-                        rememberSaveable(b.text("bottleMl")) { mutableStateOf(b.text("bottleMl")) }
-                    Entry("ขนาดขวดที่ใช้ประจำ (มล.)", size) { size = it }
-                    Link("จำขนาดขวด") {
-                        d.proposeEdit { book ->
-                            val ml = size.toInt().also { require(it in 1..9999) }
-                            Proposal("ขวดละ $ml มล.", book.change("bottleMl" to JsonPrimitive(ml)))
+
+                    Box(Modifier.fillMaxWidth().betaStaggeredItem(0, "water-hero")) {
+                        BetaCard(accentBorder = if (qty >= 2000L) sem.success.copy(alpha = 0.55f) else null) {
+                            LiveBadge(
+                                label = if (qty >= 2000L) "HYDRATION • ครบ 2 ลิตรแล้ว" else "HYDRATION TRACKER",
+                                active = qty > 0L,
+                                color = if (qty >= 2000L) sem.success else t.accent,
+                            )
+                            TelemetryStat(
+                                label = "น้ำดื่มวันนี้",
+                                value = if ("waterMl" in day && day["waterMl"] != JsonNull) "$qty" else "0",
+                                unit = "มล.",
+                                valueColor = if (qty >= 2000L) sem.success else t.ink,
+                                large = true,
+                            )
+                            Text(
+                                "ครบ ${qty / 1000} ลิตร • ส่วนที่เพิ่ม ${qty % 1000} มล.",
+                                color = t.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            LinearProgressIndicator(
+                                progress = { fill },
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(BetaRadius.pill)),
+                                color = if (qty >= 2000L) sem.success else t.accent,
+                                trackColor = t.surfaceRaised,
+                            )
+                        }
+                        BetaMiniConfettiBurst(trigger = burst, modifier = Modifier.matchParentSize())
+                    }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(1, "water-input")) {
+                        var ml by draft(d, "drink", "250")
+                        Tag("เพิ่มด่วน")
+                        val quickPresets =
+                            listOfNotNull("250", "500", bottleSaved?.toString()).distinct()
+                        Choices(quickPresets.map { "+$it มล." }, "+$ml มล.") { chosen ->
+                            ml = chosen.removePrefix("+").removeSuffix(" มล.")
+                        }
+                        BetaTextField(
+                            label = "ปริมาณ (มล.)",
+                            value = ml,
+                            onValueChange = { ml = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                        )
+                        val drinkId = rememberSaveable(ml, key) { opId() }
+                        Action("เพิ่มน้ำดื่ม") {
+                            if (ml.isNotBlank())
+                                d.send("ดื่มน้ำ $ml มล.", LocalDateTime.now(), false, drinkId)
                         }
                     }
-                    Link("แก้จำนวนขวดผ่านแชต") { go("chat") }
+
+                    BetaCard(modifier = Modifier.betaStaggeredItem(2, "water-bottle")) {
+                        Tag("ขวดประจำ")
+                        var size by
+                            rememberSaveable(b.text("bottleMl")) { mutableStateOf(b.text("bottleMl")) }
+                        BetaTextField(
+                            label = "ขนาดขวดที่ใช้ประจำ (มล.)",
+                            value = size,
+                            onValueChange = { size = it },
+                            singleLine = true,
+                            keyboardOptions =
+                                androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Link("จำขนาดขวด") {
+                                d.proposeEdit { book ->
+                                    val bottleVal = size.toInt().also { require(it in 1..9999) }
+                                    Proposal(
+                                        "ขวดละ $bottleVal มล.",
+                                        book.change("bottleMl" to JsonPrimitive(bottleVal)),
+                                    )
+                                }
+                            }
+                            Link("แก้จำนวนขวดผ่านแชต") { go("chat") }
+                        }
+                    }
                 }
                 "workout" -> Workout(d, b, key, prefs, slot, go)
                 "food" -> Food(d, b, key, prefs, slot, go)
