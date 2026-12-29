@@ -8,12 +8,15 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -22,6 +25,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaEmptyState
+import app.beta.ui.components.BetaOutlinedButton
+import app.beta.ui.motion.BetaCountdownRing
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaSpacing
+import app.beta.ui.theme.BetaThemeTokens
+import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -32,9 +48,16 @@ typealias Prefs = Map<String, String>
 fun Stack(content: @Composable ColumnScope.() -> Unit) =
     Column(
         Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
         content = content,
     )
+
+private data class WelcomeSlide(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val page: String,
+)
 
 fun LazyListScope.today(
     d: Desk,
@@ -53,101 +76,177 @@ fun LazyListScope.today(
     if (first) {
         item("welcome-hero") {
             val t = telemetry
-            val shape = RoundedCornerShape(24.dp)
+            val reduceMotion = BetaThemeTokens.reduceMotion
+            val slides = remember {
+                listOf(
+                    WelcomeSlide(
+                        badge = "BETA • สมุดนัดส่วนตัว",
+                        title = "สวัสดีค่ะ เบต้าเอง",
+                        subtitle = "มาจัดวันของเราให้ง่ายขึ้นกันนะคะ",
+                        page = "today",
+                    ),
+                    WelcomeSlide(
+                        badge = "PLAN & FINANCE",
+                        title = "นัด เตือน และการเงิน",
+                        subtitle = "เก็บทุกอย่างในเครื่อง และถามยืนยันก่อนบันทึกเสมอ",
+                        page = "plan",
+                    ),
+                    WelcomeSlide(
+                        badge = "WELLNESS & AI",
+                        title = "โค้ชฝึกและสแกนอาหาร",
+                        subtitle = "จับเวลาพัก อ่านฉลาก 7-11 และดูแลตัวเองครบในที่เดียว",
+                        page = "workout",
+                    ),
+                )
+            }
+            val pagerState = rememberPagerState(pageCount = { slides.size })
+            val shape = RoundedCornerShape(BetaRadius.xl)
+            val largeFont = LocalDensity.current.fontScale >= 1.5f
+
             Column(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.fillMaxWidth().padding(top = BetaSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.md),
             ) {
-                Box(
-                    Modifier.fillMaxWidth()
-                        .height(340.dp)
-                        .clip(shape)
-                        .background(
-                            if (t.dark)
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF1D2230), Color(0xFF12151C), Color(0xFF0E1015))
-                                )
-                            else
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFFFFFFFF), Color(0xFFF3EFEA))
-                                )
-                        )
-                        .border(1.dp, t.border, shape)
-                ) {
-                    Canvas(Modifier.matchParentSize()) {
-                        drawRect(
-                            brush =
-                                Brush.radialGradient(
-                                    listOf(
-                                        t.accent.copy(alpha = if (t.dark) 0.28f else 0.14f),
-                                        Color.Transparent,
-                                    ),
-                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.42f),
-                                    radius = size.width * 0.65f,
-                                )
-                        )
-                    }
-                    Box(Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) {
-                        LiveBadge("BETA • สมุดนัดส่วนตัว")
-                    }
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Avatar("today", slot, 224) { go("chat") }
-                    }
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(0, "welcome-pager"),
+                    pageSpacing = BetaSpacing.sm,
+                ) { pageIdx ->
+                    val slide = slides[pageIdx]
+                    val pageOffset =
+                        ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction)
+                            .coerceIn(-1f, 1f)
+                    val portraitShiftPx =
+                        if (reduceMotion) 0f else with(LocalDensity.current) { (pageOffset * 28.dp.toPx()) }
+                    val textShiftPx =
+                        if (reduceMotion) 0f else with(LocalDensity.current) { (pageOffset * 14.dp.toPx()) }
+
                     Box(
                         Modifier.fillMaxWidth()
-                            .height(140.dp)
-                            .align(Alignment.BottomCenter)
+                            .heightIn(min = if (largeFont) 300.dp else 348.dp)
+                            .clip(shape)
                             .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        (if (t.dark) Color(0xFF0E1015) else Color(0xFFF5F3F0))
-                                            .copy(alpha = 0.96f),
+                                if (t.dark)
+                                    Brush.verticalGradient(
+                                        listOf(t.surfaceRaised, t.surface, t.bg)
+                                    )
+                                else
+                                    Brush.verticalGradient(
+                                        listOf(t.surface, t.surfaceRaised.copy(alpha = 0.7f))
+                                    )
+                            )
+                            .border(1.dp, t.border, shape)
+                    ) {
+                        // Layer 1: Parallax radial glow background
+                        Canvas(Modifier.matchParentSize()) {
+                            val glowOffsetX = if (reduceMotion) 0f else -pageOffset * size.width * 0.22f
+                            drawRect(
+                                brush =
+                                    Brush.radialGradient(
+                                        listOf(
+                                            t.accent.copy(alpha = if (t.dark) 0.28f else 0.14f),
+                                            Color.Transparent,
+                                        ),
+                                        center =
+                                            androidx.compose.ui.geometry.Offset(
+                                                size.width * 0.5f + glowOffsetX,
+                                                size.height * 0.42f,
+                                            ),
+                                        radius = size.width * 0.65f,
+                                    )
+                            )
+                        }
+                        Box(Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) {
+                            LiveBadge(slide.badge)
+                        }
+                        // Layer 2: Parallax Beta character
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .padding(bottom = 64.dp)
+                                .graphicsLayer { translationX = portraitShiftPx },
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Avatar(slide.page, slot, if (largeFont) 172 else 216) { go("chat") }
+                        }
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(152.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            t.bg.copy(alpha = 0.96f),
+                                        )
                                     )
                                 )
-                            )
-                    )
-                    Column(
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            "สวัสดีค่ะ เบต้าเอง",
-                            color = t.ink,
-                            fontSize = 27.sp,
-                            lineHeight = 36.sp,
-                            fontWeight = FontWeight.Bold,
                         )
-                        Text(
-                            "มาจัดวันของเราให้ง่ายขึ้นกันนะคะ",
-                            color = t.muted,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
+                        // Layer 3: Foreground copy with gentle parallax
+                        Column(
+                            Modifier.align(Alignment.BottomCenter)
+                                .graphicsLayer { translationX = textShiftPx }
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xxs),
+                        ) {
+                            Text(
+                                slide.title,
+                                color = t.ink,
+                                style = MaterialTheme.typography.displaySmall,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                slide.subtitle,
+                                color = t.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+
+                // Elastic expanding page indicator
+                Row(
+                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(1, "welcome-dots"),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(slides.size) { idx ->
+                        val active = pagerState.currentPage == idx
+                        val dotWidth by
+                            animateDpAsState(
+                                targetValue = if (active) 26.dp else 8.dp,
+                                animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+                                label = "welcomeDotW",
+                            )
+                        val dotColor by
+                            animateColorAsState(
+                                targetValue = if (active) t.accent else t.border,
+                                animationSpec =
+                                    BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                                label = "welcomeDotC",
+                            )
+                        Box(
+                            Modifier.width(dotWidth)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(BetaRadius.pill))
+                                .background(dotColor)
                         )
                     }
                 }
-                Stack {
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(2, "welcome-cta"),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                ) {
                     Action("เริ่มด้วยสมุดเปล่า") { d.setting("started", "1") }
-                    OutlinedButton(
-                        { go("backup") },
-                        wideButton,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, t.border),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.ink),
-                    ) {
-                        Text("นำเข้าจาก Orange Fit", fontWeight = FontWeight.SemiBold)
-                    }
+                    BetaOutlinedButton("นำเข้าจาก Orange Fit", onClick = { go("backup") })
                     Text(
                         "เก็บข้อมูลในเครื่อง • ไม่มีบัญชีออนไลน์",
                         Modifier.fillMaxWidth(),
                         color = t.muted,
                         textAlign = TextAlign.Center,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
