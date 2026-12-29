@@ -13,13 +13,18 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Create
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -42,6 +47,8 @@ import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaStreamingText
 import app.beta.ui.motion.BetaTransitions
 import app.beta.ui.motion.BetaTypingDots
+import app.beta.ui.motion.LocalThemeReveal
+import app.beta.ui.motion.betaErrorShake
 import app.beta.ui.motion.betaPressScale
 import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.motion.betaStaggeredItem
@@ -49,6 +56,7 @@ import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
+import app.beta.ui.theme.BetaUiThemePrefs
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -839,37 +847,314 @@ fun Chat(
 
 @Composable
 fun Profile(d: Desk, prefs: Prefs, go: Go) {
+    val t = telemetry
+    val sem = BetaThemeTokens.semantic
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
+    val ctx = LocalContext.current
+    val themeReveal = LocalThemeReveal.current
     var name by draft(d, "name")
     var goal by draft(d, "goal")
+
+    val themes = listOf("มืด", "สว่าง", "ระบบ")
+    val currentTheme = prefs["theme"] ?: "มืด"
+    var themeBarRect by remember { mutableStateOf<Rect?>(null) }
+
+    val dynamicSupported = remember { BetaUiThemePrefs.isDynamicColorSupported() }
+    val dynamicEnabled = BetaUiThemePrefs.isDynamicColorEnabled(ctx)
+    var dynamicRowRect by remember { mutableStateOf<Rect?>(null) }
+
+    var pinsExpanded by rememberSaveable { mutableStateOf(true) }
+    var privacyExpanded by rememberSaveable { mutableStateOf(true) }
+    val pinsChevron by
+        animateFloatAsState(
+            targetValue = if (pinsExpanded) 180f else 0f,
+            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+            label = "pinsChevron",
+        )
+    val privacyChevron by
+        animateFloatAsState(
+            targetValue = if (privacyExpanded) 180f else 0f,
+            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+            label = "privacyChevron",
+        )
+
     Stack {
-        Title("สมุดของฉัน")
-        Text("กรอกเมื่ออยากให้เบต้าจำไว้ในเครื่อง ลบข้อความเพื่อลืมได้ค่ะ")
-        Entry("ชื่อเล่น", name) { name = it }
-        Entry("เป้าหมาย", goal) { goal = it }
-        TelemetrySegmented(listOf("มืด", "สว่าง", "ระบบ"), prefs["theme"] ?: "มืด") {
-            d.setting("theme", it)
+        // 1. Identity & Appearance Card (with Circular Reveal theme switch + Dynamic Color)
+        BetaCard(modifier = Modifier.betaStaggeredItem(0, "profile-identity")) {
+            LiveBadge(label = "PROFILE • สมุดส่วนตัวในเครื่อง", active = true)
+            Title("สมุดของฉัน")
+            Text(
+                "กรอกเมื่ออยากให้เบต้าจำไว้ในเครื่อง ลบข้อความเพื่อลืมได้ค่ะ",
+                color = t.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            BetaTextField(
+                label = "ชื่อเล่น",
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+            )
+            BetaTextField(
+                label = "เป้าหมาย",
+                value = goal,
+                onValueChange = { goal = it },
+                minLines = 1,
+                maxLines = 3,
+            )
+            Tag("ธีมหน้าจอ")
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth().onGloballyPositioned { coords ->
+                        themeBarRect = coords.boundsInRoot()
+                    }
+            ) {
+                TelemetrySegmented(themes, currentTheme) { chosen ->
+                    if (chosen != currentTheme) {
+                        val rect = themeBarRect
+                        val origin =
+                            if (rect != null) {
+                                val idx = themes.indexOf(chosen).coerceAtLeast(0)
+                                val fraction = (idx + 0.5f) / themes.size.toFloat()
+                                Offset(rect.left + rect.width * fraction, rect.center.y)
+                            } else null
+                        themeReveal?.triggerReveal(origin, t.bg)
+                        d.setting("theme", chosen)
+                    }
+                }
+            }
+
+            if (dynamicSupported) {
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = BetaTouchTarget.min)
+                            .onGloballyPositioned { coords ->
+                                dynamicRowRect = coords.boundsInRoot()
+                            }
+                            .clip(RoundedCornerShape(BetaRadius.md))
+                            .background(t.surfaceRaised)
+                            .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.md))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                themeReveal?.triggerReveal(dynamicRowRect?.center, t.bg)
+                                BetaUiThemePrefs.setDynamicColorEnabled(ctx, !dynamicEnabled)
+                            }
+                            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "สีอัตโนมัติตามเครื่อง (Material You)",
+                            color = t.ink,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            "ปรับโทนสีจากภาพพื้นหลัง Android 12+",
+                            color = t.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Switch(
+                        checked = dynamicEnabled,
+                        onCheckedChange = { enabled ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            themeReveal?.triggerReveal(dynamicRowRect?.center, t.bg)
+                            BetaUiThemePrefs.setDynamicColorEnabled(ctx, enabled)
+                        },
+                        modifier =
+                            Modifier.semantics {
+                                contentDescription = "สีอัตโนมัติตามเครื่อง Material You"
+                            },
+                    )
+                }
+            }
+
+            BetaOutlinedButton(
+                label = "ตู้เสื้อผ้า • ทุกลุค",
+                onClick = { go("closet") },
+            )
         }
-        Link("ตู้เสื้อผ้า • ทุกลุค") { go("closet") }
-        Tag("ทางลัด • แตะเพื่อปักหรือเอาออก")
+
+        // 2. Pinned Shortcuts Accordion Card
         val pins = (prefs["pins"] ?: "water,workout,food").split(",").filter { it in modules }
-        Choices(modules.map { (if (it in pins) "✓ " else "") + titles[it] }) { s ->
-            val key = modules.first { titles[it] == s.removePrefix("✓ ") }
-            d.setting("pins", (if (key in pins) pins - key else pins + key).joinToString(","))
-        }
-        Title("ความเป็นส่วนตัว")
-        val remember = prefs["history"] == "1"
-        Link(if (remember) "ปิดการเก็บประวัติคำสั่ง" else "เก็บประวัติคำสั่งในเครื่อง") {
-            d.setting("history", if (remember) "0" else "1")
-        }
-        val quick = prefs["quick"] == "1"
-        Choices(
-            listOf("ถามทุกครั้ง", "บันทึกน้ำด่วน"),
-            if (quick) "บันทึกน้ำด่วน" else "ถามทุกครั้ง",
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(1, "profile-pins").betaSmoothContentSize(),
         ) {
-            d.setting("quick", if (it == "ถามทุกครั้ง") "0" else "1")
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.md))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            pinsExpanded = !pinsExpanded
+                        },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xxs),
+                ) {
+                    LiveBadge(
+                        label = "SHORTCUTS • ปักหมุด ${pins.size}/${modules.size}",
+                        active = pins.isNotEmpty(),
+                    )
+                    Title("ทางลัดของฉัน")
+                }
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = if (pinsExpanded) "ซ่อนทางลัดของฉัน" else "แสดงทางลัดของฉัน",
+                    tint = t.muted,
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = pinsChevron },
+                )
+            }
+            AnimatedVisibility(
+                visible = pinsExpanded,
+                enter = BetaTransitions.panelEnter(reduceMotion),
+                exit = BetaTransitions.panelExit(reduceMotion),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                    Text(
+                        "ทางลัด • แตะเพื่อปักหรือเอาออก",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                    ) {
+                        modules.forEach { key ->
+                            val pinned = key in pins
+                            BetaChip(
+                                label = (if (pinned) "✓ " else "") + titles[key],
+                                selected = pinned,
+                                onClick = {
+                                    d.setting(
+                                        "pins",
+                                        (if (pinned) pins - key else pins + key).joinToString(","),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
+
+        // 3. Privacy & Quick Logging Accordion Card
+        val rememberHistory = prefs["history"] == "1"
+        val quick = prefs["quick"] == "1"
+        BetaCard(
+            modifier = Modifier.betaStaggeredItem(2, "profile-privacy").betaSmoothContentSize(),
+        ) {
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.md))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            privacyExpanded = !privacyExpanded
+                        },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(BetaSpacing.xxs),
+                ) {
+                    LiveBadge(
+                        label = if (rememberHistory) "PRIVACY • เก็บประวัติในเครื่อง" else "PRIVACY • ไม่เก็บประวัติ",
+                        active = rememberHistory,
+                        color = if (rememberHistory) sem.success else t.accent,
+                    )
+                    Title("ความเป็นส่วนตัว")
+                }
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = if (privacyExpanded) "ซ่อนความเป็นส่วนตัว" else "แสดงความเป็นส่วนตัว",
+                    tint = t.muted,
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = privacyChevron },
+                )
+            }
+            AnimatedVisibility(
+                visible = privacyExpanded,
+                enter = BetaTransitions.panelEnter(reduceMotion),
+                exit = BetaTransitions.panelExit(reduceMotion),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm)) {
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = BetaTouchTarget.min)
+                                .clip(RoundedCornerShape(BetaRadius.md))
+                                .background(t.surfaceRaised)
+                                .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.md))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    d.setting("history", if (rememberHistory) "0" else "1")
+                                }
+                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (rememberHistory) "ปิดการเก็บประวัติคำสั่ง" else "เก็บประวัติคำสั่งในเครื่อง",
+                                color = t.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                "บันทึกข้อความและคำตอบไว้เฉพาะในเครื่องนี้",
+                                color = t.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Switch(
+                            checked = rememberHistory,
+                            onCheckedChange = { enabled ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                d.setting("history", if (enabled) "1" else "0")
+                            },
+                            modifier =
+                                Modifier.semantics {
+                                    contentDescription = "เก็บประวัติคำสั่งในเครื่อง"
+                                },
+                        )
+                    }
+                    Tag("รูปแบบการบันทึกน้ำดื่ม")
+                    TelemetrySegmented(
+                        labels = listOf("ถามทุกครั้ง", "บันทึกน้ำด่วน"),
+                        selected = if (quick) "บันทึกน้ำด่วน" else "ถามทุกครั้ง",
+                    ) {
+                        d.setting("quick", if (it == "ถามทุกครั้ง") "0" else "1")
+                    }
+                }
+            }
+        }
+
+        // 4 & 5. Gemini Vision + AI & Push Server Settings Cards
         ServiceSettings(d, prefs)
-        Action("สำรองและย้ายข้อมูล") { go("backup") }
+
+        // 6. Backup & Transfer Card
+        BetaCard(modifier = Modifier.betaStaggeredItem(5, "profile-backup")) {
+            LiveBadge(label = "BACKUP & TRANSFER", active = false)
+            Title("สำรองและย้ายข้อมูล")
+            Text(
+                "ส่งออกเป็นไฟล์ JSON หรือเข้ารหัส AES ไว้เก็บเอง และนำเข้าข้อมูลจากเครื่องเดิมได้ทุกเมื่อ",
+                color = t.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            BetaPrimaryButton(
+                label = "สำรองและย้ายข้อมูล",
+                onClick = { go("backup") },
+            )
+        }
     }
 }
 
