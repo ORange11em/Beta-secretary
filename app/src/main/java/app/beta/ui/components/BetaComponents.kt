@@ -100,11 +100,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.beta.Celebrate
 import app.beta.telemetry
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.betaErrorShake
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
-import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
 // Internal tactile press scale helper (GPU-only graphicsLayer, Reduce Motion safe)
@@ -120,9 +123,7 @@ internal fun rememberPressScale(
     val scale by
         animateFloatAsState(
             targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
-            animationSpec =
-                if (reduceMotion) tween(durationMillis = 80)
-                else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
             label = "betaPressScale",
         )
     return scale
@@ -493,24 +494,22 @@ fun BetaChip(
     val haptic = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
     val scale = rememberPressScale(source, pressedScale = 0.96f)
-    val duration = if (reduceMotion) 80 else 150
-
     val bg by
         animateColorAsState(
             targetValue = if (selected) t.accentSoft else t.surfaceRaised,
-            animationSpec = tween(duration),
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
             label = "chipBg",
         )
     val border by
         animateColorAsState(
             targetValue = if (selected) t.accent.copy(alpha = 0.75f) else t.border,
-            animationSpec = tween(duration),
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
             label = "chipBorder",
         )
     val fg by
         animateColorAsState(
             targetValue = if (selected) sem.accentText else t.ink,
-            animationSpec = tween(duration),
+            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
             label = "chipFg",
         )
     val shape = RoundedCornerShape(BetaRadius.sm)
@@ -628,9 +627,7 @@ fun BetaSegmentedControl(
         val indicatorOffset by
             animateDpAsState(
                 targetValue = segmentWidth * selectedIndex,
-                animationSpec =
-                    if (reduceMotion) tween(durationMillis = 80)
-                    else spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
                 label = "segIndicatorOffset",
             )
 
@@ -651,7 +648,8 @@ fun BetaSegmentedControl(
                 val fg by
                     animateColorAsState(
                         targetValue = if (isSelected) t.onAccent else t.muted,
-                        animationSpec = tween(if (reduceMotion) 80 else 150),
+                        animationSpec =
+                            BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                         label = "segLabelFg",
                     )
                 Box(
@@ -849,39 +847,36 @@ fun BetaSnackbarBanner(
             BetaBannerTone.Info -> t.accent
         }
 
-    // Subtle 3x horizontal shake when an error message appears
-    val shakeOffset = remember { Animatable(0f) }
-    LaunchedEffect(message, tone) {
-        if (message.isNotEmpty() && tone == BetaBannerTone.Error && !reduceMotion) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            shakeOffset.snapTo(0f)
-            shakeOffset.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 280, easing = LinearEasing),
-            )
-            shakeOffset.snapTo(0f)
-        }
-    }
+    val errorShakeTrigger =
+        if (message.isNotEmpty() && tone == BetaBannerTone.Error) message else null
 
     AnimatedVisibility(
         visible = message.isNotEmpty(),
         modifier = modifier,
         enter =
-            if (reduceMotion) fadeIn(tween(100))
-            else slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(180)),
+            if (reduceMotion) fadeIn(tween(BetaMotionDuration.reducedFade))
+            else
+                slideInVertically(
+                    tween(BetaMotionDuration.medium, easing = BetaMotionEasing.EmphasizedEnter)
+                ) { -it / 2 } +
+                    fadeIn(
+                        tween(BetaMotionDuration.short, easing = BetaMotionEasing.EmphasizedEnter)
+                    ),
         exit =
-            if (reduceMotion) fadeOut(tween(100))
-            else slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(140)),
+            if (reduceMotion) fadeOut(tween(BetaMotionDuration.reducedFade))
+            else
+                slideOutVertically(
+                    tween(BetaMotionDuration.short, easing = BetaMotionEasing.EmphasizedExit)
+                ) { -it / 2 } +
+                    fadeOut(
+                        tween(BetaMotionDuration.short, easing = BetaMotionEasing.EmphasizedExit)
+                    ),
     ) {
         val shape = RoundedCornerShape(BetaRadius.md)
-        val shakePx =
-            with(LocalDensity.current) {
-                (sin(shakeOffset.value * Math.PI * 6.0).toFloat() * (1f - shakeOffset.value) * 8.dp.toPx())
-            }
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .graphicsLayer { translationX = shakePx }
+                    .betaErrorShake(errorShakeTrigger)
                     .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs)
                     .clip(shape)
                     .background(if (tone == BetaBannerTone.Error) sem.errorContainer else t.surfaceRaised, shape)

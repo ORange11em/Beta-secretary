@@ -38,6 +38,9 @@ import app.beta.ui.components.BetaCard
 import app.beta.ui.components.BetaIconButton
 import app.beta.ui.components.BetaSegmentedControl
 import app.beta.ui.components.BetaSnackbarBanner
+import app.beta.ui.motion.BetaMotionDuration
+import app.beta.ui.motion.BetaMotionEasing
+import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.theme.BetaDarkFallbackPalette
 import app.beta.ui.theme.BetaLightFallbackPalette
 import app.beta.ui.theme.BetaRadius
@@ -197,10 +200,33 @@ fun TelemetryStat(
                 targetState = value,
                 transitionSpec = {
                     if (reduceMotion) {
-                        fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+                        fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                            fadeOut(tween(BetaMotionDuration.reducedFade))
                     } else {
-                        (fadeIn(tween(180)) + slideInVertically { it / 4 }) togetherWith
-                            (fadeOut(tween(140)) + slideOutVertically { -it / 4 })
+                        (fadeIn(
+                            tween(
+                                BetaMotionDuration.short,
+                                easing = BetaMotionEasing.EmphasizedEnter,
+                            )
+                        ) +
+                            slideInVertically(
+                                tween(
+                                    BetaMotionDuration.medium,
+                                    easing = BetaMotionEasing.EmphasizedEnter,
+                                )
+                            ) { it / 4 }) togetherWith
+                            (fadeOut(
+                                tween(
+                                    BetaMotionDuration.short,
+                                    easing = BetaMotionEasing.EmphasizedExit,
+                                )
+                            ) +
+                                slideOutVertically(
+                                    tween(
+                                        BetaMotionDuration.short,
+                                        easing = BetaMotionEasing.EmphasizedExit,
+                                    )
+                                ) { -it / 4 })
                     }
                 },
                 label = "statValue",
@@ -465,9 +491,7 @@ fun WorkoutCircuitTrack(
     val animatedProgress by
         animateFloatAsState(
             targetValue = targetFraction,
-            animationSpec =
-                if (reduceMotion) tween(100)
-                else spring(dampingRatio = 0.8f, stiffness = 220f),
+            animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
             label = "trackProgress",
         )
     val haloScale: Float
