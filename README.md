@@ -11,10 +11,10 @@
   <img src="https://img.shields.io/badge/Material%203%20Expressive-1.5.0--alpha12-C93A72" alt="Material 3 Expressive" />
   <img src="https://img.shields.io/badge/Theme-Strawberry%20Milk%20Pastel-FF9EC4" alt="Theme" />
   <img src="https://img.shields.io/badge/Offline--First-Room%20%2B%20AES%20Backup-1F6E58" alt="Storage" />
-  <img src="https://img.shields.io/badge/Version-0.3--dev-C93A72" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.4--dev.11%20(%23111)-C93A72" alt="Version" />
 </p>
 
-แอปผู้ช่วยและสมุดบันทึกชีวิตส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) มาพร้อมดีไซน์สไตล์ **Cozy Premium Anime** ธีม **Strawberry Milk Pastel** บน **Material 3 Expressive + 60fps Motion System**, **Android Adaptive Icon** (รองรับ Android 13+ Themed Icons และ Splash Screen เข้าชุดกัน) และมาสคอตสาวอนิเมะ **“เบต้า”** ที่โต้ตอบได้ครบ 9 อารมณ์ รองรับโหมดสว่าง/มืด, ฟอนต์ 200%, Reduce Motion (`ANIMATOR_DURATION_SCALE = 0`) และ TalkBack
+แอปผู้ช่วยและสมุดบันทึกชีวิตส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) มาพร้อมดีไซน์สไตล์ **Cozy Premium Anime** ธีม **Strawberry Milk Pastel** บน **Material 3 Expressive + 60fps Motion System**, **Android Adaptive Icon** (รองรับ Android 13+ Themed Icons และ Splash Screen เข้าชุดกัน), **โปรแกรมฝึก v1 (`training_program.json`) + หน้าเล่นท่าแบบเต็มจอ + เช็กอาการ/สัปดาห์พัก**, ระบบ**อัปเดตแบบติดตั้งทับจากในแอป**, และมาสคอตสาวอนิเมะ **“เบต้า”** ที่โต้ตอบได้ครบ 9 อารมณ์ รองรับโหมดสว่าง/มืด, ฟอนต์ 200%, Reduce Motion (`ANIMATOR_DURATION_SCALE = 0`) และ TalkBack
 
 ---
 
@@ -26,7 +26,7 @@
   </a>
   &nbsp;
   <a href="https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Debug%20APK%20(~94%20MB)-Android%208.0%2B-7A52C7?style=for-the-badge&logo=android&logoColor=white" alt="ดาวน์โหลด Debug APK" />
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Debug%20APK%20(~91%20MB)-Android%208.0%2B-7A52C7?style=for-the-badge&logo=android&logoColor=white" alt="ดาวน์โหลด Debug APK" />
   </a>
   &nbsp;
   <a href="https://github.com/ORange11em/Beta-secretary/releases">
@@ -34,9 +34,9 @@
   </a>
 </p>
 
-> **ลิงก์ดาวน์โหลดตรง (แตะจากมือถือได้ทันที):**
-> - **แนะนำ — Release APK (R8 ลื่นพิเศษ ~78 MB):** [Beta-Secretary-latest-release.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-release.apk) *(เปิด R8 Minify + Shrink Resources และเซ็นด้วย debug key เพื่อแตะติดตั้งทดสอบบนมือถือได้ทันที)*
-> - **Debug APK (~94 MB):** [Beta-Secretary-latest-debug.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk)
+> **ลิงก์ดาวน์โหลดตรง (แตะจากมือถือได้ทันที — ล่าสุด `v0.4-dev.11` • `#111`):**
+> - **แนะนำ — Release APK (R8 ลื่นพิเศษ ~78 MB):** [Beta-Secretary-latest-release.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-release.apk) *(เปิด R8 Minify + Shrink Resources และเซ็นด้วยกุญแจถาวรสำหรับติดตั้งทับได้ทุกบิลด์)*
+> - **Debug APK (~91 MB):** [Beta-Secretary-latest-debug.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk) *(มีโหมดเร่งเวลา **`10x`** ในหน้าเล่นท่าสำหรับทดสอบ)*
 >
 > **วิธีติดตั้งและอัปเดตแบบติดตั้งทับ (ข้อมูลไม่หาย):**
 > 1. **เช็กอัปเดตจากในแอปได้เลย:** ไปที่ **โปรไฟล์ → อัปเดตแอป (ติดตั้งทับ)** → แตะ **เช็กอัปเดต** → **ติดตั้งทับเลย** *(แอปจะดาวน์โหลด Release APK และเปิดหน้าติดตั้งทับของ Android ให้อัตโนมัติ)*
@@ -111,8 +111,9 @@
 | **สุขภาพ (`health`)** | บันทึกจำนวนก้าว เช็กท่านั่ง/ท่านอน และตั้งเตือนเปลี่ยนท่าใน 30 นาที |
 | **ความก้าวหน้า (`progress`)** | บันทึกสัดส่วน (น้ำหนัก/เอว/สะโพก) เก็บรูปเทียบในเครื่อง และทบทวนแนวโน้ม 7 วันเทียบสัปดาห์ก่อน |
 
-### 7. ความเป็นส่วนตัวและสำรองข้อมูล (`Profile` & `Backup`)
+### 7. ความเป็นส่วนตัว สำรองข้อมูล และอัปเดตในแอป (`Profile` & `Backup`)
 - เก็บข้อมูลทั้งหมดในเครื่อง ไม่ต้องสร้างบัญชี แยกการติดตั้งจาก Orange Fit
+- **อัปเดตแอป (ติดตั้งทับ):** เช็กเวอร์ชันใหม่จาก GitHub Releases (`latest-debug`), ดาวน์โหลดพร้อมแถบความคืบหน้า และเปิดหน้าติดตั้งทับของ Android ได้จากหน้า *โปรไฟล์* ([`AppUpdater.kt`](app/src/main/java/app/beta/AppUpdater.kt))
 - ส่งออกได้ทั้ง **JSON ธรรมดา** และ **ไฟล์เข้ารหัส AES (`.beta`)** เมื่อกำหนดรหัสผ่านอย่างน้อย 10 ตัวอักษร เลือกแยกได้ว่าจะรวมรูปย่อหรือประวัติคำสั่งหรือไม่
 - นำเข้าพร้อมหน้าตัวอย่างตรวจยอด เลือกแก้ข้อขัดแย้ง (conflict) รายวัน/ราย ID ได้ และมีจุดกู้คืนก่อนการนำเข้าล่าสุด *(ขนาดข้อมูลรวมรูปย่ออยู่ภายใต้ข้อจำกัดสมุด 4 MiB)*
 
@@ -183,9 +184,10 @@ python3 tools/check_looks.py
 ### Release Build (R8 + ProGuard)
 - ตั้งค่า `isMinifyEnabled = true` และ `isShrinkResources = true` พร้อมกฎครบชุดใน [`app/proguard-rules.pro`](app/proguard-rules.pro) (ครอบคลุม Kotlinx Serialization, Room, Tess-Two JNI, ML Kit, WorkManager และ Android components)
 - ไฟล์ APK หลัง build:
-  - **Release (R8, ~78 MB, debug-signed สำหรับทดสอบบนมือถือทันที):** `app/build/outputs/apk/release/app-release.apk`
-  - **Debug (~94 MB):** `app/build/outputs/apk/debug/app-debug.apk`
-- *หมายเหตุ:* ตอนเผยแพร่รุ่นจริงบน Play Store ให้เปลี่ยน `signingConfig` จาก debug keystore เป็น release keystore และพิจารณาเพิ่ม **Baseline Profile** สำหรับลดเฟรมกระตุกในการเปิดแอปครั้งแรก (cold start)
+  - **Release (R8, ~78 MB, เซ็นด้วยกุญแจถาวรใน CI):** `app/build/outputs/apk/release/app-release.apk`
+  - **Debug (~91 MB):** `app/build/outputs/apk/debug/app-debug.apk`
+- บน **GitHub Actions** ([`build-apk.yml`](.github/workflows/build-apk.yml)) จะดึง keystore ถาวรจาก Secrets (`BETA_KEYSTORE_BASE64`, `BETA_KEYSTORE_PASSWORD`, `BETA_KEY_ALIAS`, `BETA_KEY_PASSWORD`) และตั้ง `versionCode = 100 + GITHUB_RUN_NUMBER` เพื่อให้ทุกบิลด์ติดตั้งทับกันได้โดยข้อมูลไม่หาย (ส่วนการ build ในเครื่องที่ไม่ได้ตั้งค่า env เหล่านี้จะ fallback ไปใช้ debug keystore และ `versionCode = 3`)
+- *หมายเหตุ:* ตอนเผยแพร่รุ่นจริงบน Play Store ให้เปลี่ยน `applicationId` ถาวรและพิจารณาเพิ่ม **Baseline Profile** สำหรับลดเฟรมกระตุกในการเปิดแอปครั้งแรก (cold start)
 
 ### ทดสอบบน Android Emulator (แยกจากข้อมูลจริง)
 ```sh
@@ -238,6 +240,7 @@ app/src/main/java/app/beta/
 ├── Journal.kt              # Room database & atomic transactions
 ├── ReadModel.kt            # Derived read projections สำหรับหน้าจอ
 ├── Backup.kt               # JSON / AES export, import preview & conflict merge
+├── AppUpdater.kt           # เช็กอัปเดตจาก GitHub Releases, ดาวน์โหลด APK และเปิดหน้าติดตั้งทับผ่าน FileProvider
 ├── Assistant.kt / ThaiModel.kt / ThaiReader.kt  # ตัวตีความคำสั่งภาษาไทยและ AI ออฟไลน์
 ├── Coach.kt / FoodVision.kt / Gateway.kt / PushService.kt / Reminders.kt
 └── Looks.kt / Chibi.kt / FrameRun.kt
@@ -248,11 +251,13 @@ app/proguard-rules.pro      # กฎ R8 / ProGuard สำหรับ Release AP
 app/src/main/res/mipmap/             # ic_launcher.xml, ic_launcher_round.xml (Adaptive Icon + Monochrome)
 app/src/main/res/drawable/           # ic_launcher_background.xml, ic_launcher_monochrome.xml, confetti_{heart,star,paw}.xml
 app/src/main/res/drawable-nodpi/     # ic_launcher_foreground.webp, splash_icon.webp, beta_{normal..wink}.webp (9 อารมณ์) + 75 ลุค & ชิบิ
-app/src/main/res/font/      # mali_*.ttf + ibm_plex_sans_thai_looped_*.ttf
+app/src/main/res/font/               # mali_*.ttf + ibm_plex_sans_thai_looped_*.ttf
+app/src/main/res/xml/file_paths.xml  # FileProvider paths (camera/ และ updates/ สำหรับติดตั้งทับ APK)
 app/src/test/java/app/beta/
 ├── TrainingProgramTest.kt      # ตรวจ schema JSON, 12 ท่า, id ไม่ซ้ำ, ช่วงตัวเลข, แปลชื่อประวัติเก่า
 ├── WorkoutPlayerEngineTest.kt  # ตรวจลำดับเล่นท่า, tempo, คู่/ต่อข้าง, 1.5 Reps/Pulses, 10x speed, Deload
 ├── WorkoutSafetyTest.kt        # ตรวจ DOMS/หยุด/เร่งด่วน, คำเตือน knee/rib/migraine, รอบ Deload 4–6 สัปดาห์, alarm
+├── AppUpdaterTest.kt           # ตรวจการอ่าน marker versionCode/versionName และเลือก APK จาก GitHub Releases
 ├── MotionTokensTest.kt         # ตรวจ Tokens, Reduce Motion, Thai >= 1.5x, >= 48dp และ WCAG AA contrast
 ├── Phase4QaRenderTest.kt       # Robolectric QA (Light 360dp 200% font + Dark 840dp Tablet + TalkBack)
 ├── RenderScreensTest.kt        # เรนเดอร์ภาพตัวอย่างหน้าจอ Strawberry Milk (docs/screens/*.png)
@@ -261,9 +266,9 @@ app/src/test/java/app/beta/
 
 ---
 
-## หมายเหตุรุ่นพัฒนา (`0.3-dev`)
+## หมายเหตุรุ่นพัฒนา (`0.4-dev.11` • `#111`)
 
-- ทั้ง Debug และ Release APK รุ่นนี้ใช้ลายเซ็นพัฒนา (debug keystore) และ `applicationId = app.beta.secretary.dev` — **ห้ามเผยแพร่ขึ้น Play Store** ก่อนยืนยัน `applicationId` ถาวร, กุญแจเซ็น release และ `versionCode`
-- แอปมีสิทธิ์ `INTERNET` เพื่อใช้เฉพาะเมื่อผู้ใช้ตั้งค่า Gemini API Key หรือจับคู่เซิร์ฟเวอร์ AI/Push ด้วยตนเองเท่านั้น ไม่มี URL หรือ API Key ฝังไว้ล่วงหน้า
+- **การเซ็นและติดตั้งทับ:** บิลด์จาก GitHub Actions ทั้ง `debug` และ `release` เซ็นด้วย keystore ถาวรเดียวกัน (เก็บใน GitHub Secrets) และ `versionCode` เพิ่มขึ้นอัตโนมัติทุกครั้ง ส่วนการ build ในเครื่องโดยไม่ตั้งค่า env จะใช้ debug keystore และ `versionCode = 3` — ใช้ `applicationId = app.beta.secretary.dev` (**ห้ามเผยแพร่ขึ้น Play Store** ก่อนยืนยัน `applicationId` ถาวร)
+- **สิทธิ์ที่ใช้เพิ่ม:** `INTERNET` (เฉพาะเมื่อตั้งค่า Gemini API Key, จับคู่เซิร์ฟเวอร์ AI/Push หรือกดเช็กอัปเดตในแอปด้วยตนเอง), `VIBRATE` (สั่นบอกจังหวะระหว่างฝึก) และ `REQUEST_INSTALL_PACKAGES` (เปิดหน้าติดตั้งทับของ Android หลังดาวน์โหลด APK)
 - ไฟล์ [`app/src/test/resources/legacy.json`](app/src/test/resources/legacy.json) เป็นข้อมูลสมมติสำหรับทดสอบเท่านั้น ไม่มีข้อมูลผู้ใช้จริง
 - `app/schemas/` เก็บ Room schema ที่ KSP สร้าง และ `app/src/androidTest/` มีชุดทดสอบ migration จากฐานข้อมูลรุ่น 1 ไปรุ่น 2
