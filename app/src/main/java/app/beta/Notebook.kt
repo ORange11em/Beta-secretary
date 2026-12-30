@@ -331,12 +331,9 @@ fun LazyListScope.today(
     val waterMl = day.number("waterMl")
     val waterGoalMl = 2000L
     val w = day.obj("workout")
-    val progId = routine(now.toLocalDate(), w)
     val level = prefs["level"] ?: "ปานกลาง"
-    val sets = when (level) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
-    val workoutIds = setIds(progId, sets)
+    val noEq = prefs["noEquipment"] == "true"
     val checks = w.obj("checks")
-    val doneChecks = workoutIds.count { checks.text(it) == "true" }
     val nutritionTotals = totals(day.obj("nutrition"))
     val foodKcal = nutritionTotals?.kcal ?: 0
     val foodProtein = nutritionTotals?.protein ?: 0
@@ -632,10 +629,21 @@ fun LazyListScope.today(
                 }
 
                 // Wellness Bento Grid ("การดูแลตัวเอง")
+                val tp = TrainingProgramStore.get(LocalContext.current)
+                val todaySched = tp.scheduleFor(now.toLocalDate(), w.text("overrideProgramId"))
+                val workoutIds = tp.sessionCheckIds(todaySched, TrainingLevel.fromLabel(level), noEq)
+                val doneChecks = workoutIds.count { checks.text(it) == "true" }
+                val sessionSec = w.number("lastSessionDurationSec")
+                val workoutCardTitle =
+                    when {
+                        sessionSec > 0L -> "ฝึกแล้ววันนี้ • ${(sessionSec / 60L).coerceAtLeast(1L)} นาที"
+                        workoutIds.isNotEmpty() && doneChecks == workoutIds.size -> "ฝึกครบแล้ววันนี้"
+                        else -> todaySched.label
+                    }
                 BetaWellnessBentoGrid(
                     waterMl = waterMl,
                     waterGoalMl = waterGoalMl,
-                    workoutName = programs.getValue(progId),
+                    workoutName = workoutCardTitle,
                     workoutDone = doneChecks,
                     workoutTotal = workoutIds.size,
                     foodKcal = foodKcal,
@@ -735,6 +743,15 @@ fun LazyListScope.today(
                 )
             }
         }
+    }
+
+    item("soleus-pushup") {
+        SoleusPushupCard(
+            d = d,
+            b = b,
+            dateKey = date,
+            vibrateEnabled = prefs["workoutVibrate"] != "false",
+        )
     }
 
     item("focus") {

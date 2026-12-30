@@ -123,15 +123,22 @@ fun setIds(program: String, sets: Int) =
 
 data class Phase(val name: String, val left: Long, val rounds: Int, val finished: Boolean)
 
-fun phase(elapsed: Long, rounds: Int, work: Int = 45, recovery: Int = 15): Phase {
+fun phase(
+    elapsed: Long,
+    rounds: Int,
+    work: Int = 45,
+    recovery: Int = 15,
+    moveNames: List<String> = intervals,
+): Phase {
     require(work > 0 && recovery > 0 && rounds > 0)
+    val names = moveNames.ifEmpty { intervals }
     val cycle = work + recovery
     val seconds = elapsed.coerceAtLeast(0) / 1000
     val round = (seconds / cycle).coerceAtMost(rounds.toLong()).toInt()
     if (round == rounds) return Phase("ครบแล้วค่ะ", 0, rounds, true)
     val within = seconds % cycle
     return if (within >= work) Phase("พัก", cycle - within, round, false)
-    else Phase(intervals[round % intervals.size], work - within, round, false)
+    else Phase(names[round % names.size], work - within, round, false)
 }
 
 data class Nutrients(val kcal: Int = 0, val protein: Int = 0, val sodium: Int = 0) {

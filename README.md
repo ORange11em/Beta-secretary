@@ -78,6 +78,7 @@
 - **Bento Grid ดูแลตัวเอง ([`BetaRichWidgets.kt`](app/src/main/java/app/beta/ui/components/BetaRichWidgets.kt)):**
   - กล่องใหญ่ **น้ำดื่ม (ฟ้าเด็ก `#D6EEFF` / `#1F3A52`):** แก้วน้ำคลื่น liquid fill วาดด้วย `Canvas` ล้อมด้วย **`CircularWavyProgressIndicator`** พร้อม **รอยอุ้งเท้าแมว 8 รอย (`BetaCatPawProgressRow`)** ที่ค่อยๆ เปลี่ยนเป็นสีชมพูและเด้งเมื่อครบทีละ 1/8 เป้า และยิงพลุ **`Konfetti`** รูป **หัวใจ ดาว และอุ้งเท้าแมว** (`Shape.DrawableShape`) สีชมพู ฟ้า ลาเวนเดอร์ เมื่อดื่มครบเป้า
   - กล่องเล็ก **ฝึก & อาหาร:** สรุปความคืบหน้าท่าฝึกและตัวเลขพลังงาน (kcal) แบบ count-up
+- **การ์ดท่าระหว่างวัน (`Soleus Pushup` — ทุกวัน):** กดจับเวลา 10 หรือ 15 นาทีพร้อมจังหวะภาพ 1 ครั้ง/วินาที (เปิด/ปิดการสั่นได้), แสดงยอดสะสมเทียบเป้า 20–30 นาที/วัน, ตัวเลือกเสริมเดิน 10 นาทีหลังมื้อเย็น (ท่า 8) และแจ้งเตือนหลังมื้อเที่ยง/เย็นผ่านระบบนาฬิกาปลุกเดิม (`Reminders.sync`)
 - **ปุ่ม `+ เพิ่มกิจกรรม`:** gradient + colored shadow + **shine sweep** 1 ครั้งตอนเปิดหน้า กดแล้วเปิด `ModalBottomSheet`
 
 ### 3. วางแผน นัดหมาย และนาฬิกาปลุก (`Plan`)
@@ -101,7 +102,7 @@
 ### 6. ดูแลตัวเอง 7 โมดูล (`Care Hub`)
 | โมดูล | ความสามารถ |
 |---|---|
-| **ฝึก (`workout`)** | โหมดโค้ชทั่วไป / `Femboy` / พัก • ตารางแรงต้านและคาร์ดิโอ • **Live Workout Sheet** พร้อมตัวจับเวลาวงกลมและเสียงนำภาษาไทย (TTS) ออฟไลน์ |
+| **ฝึก (`workout`)** | โปรแกรมจาก [`training_program.json`](app/src/main/assets/training/training_program.json) (`version: 1`, 12 ท่า × 8 หัวข้อ) • แยก 3 กลุ่ม (เวทปั้นก้น / คาร์ดิโอไร้เสียง / ระหว่างวันกับยืดเหยียด) • ผูกระดับ `เบา/ปานกลาง/หนัก` และโหมด `ไม่มีอุปกรณ์` • คำนวณช่วงเวลาจากเซ็ต/ครั้ง/tempo/พักจริง • **หน้าเล่นท่า (`WorkoutPlayerUi`)** พร้อมแถบจังหวะ tempo, ตัวเลขใหญ่, เทคนิคท้ายเซ็ต (`1.5 Reps`, `Pulses 5`), สั่นเบา/แรง, ปิดเสียงเป็นค่าเริ่มต้น, โหมด 10× เฉพาะ debug, และเบต้าดีใจ + confetti ตอนจบ • **เช็กอาการ** (DOMS / หยุดวันนี้ / เร่งด่วน + เบต้าหน้าเป็นห่วง), คำเตือนรายท่าตามอาการ (`เข่า`/`ซี่โครง`/`ไมเกรน`) และ **สัปดาห์พัก (Deload)** อัตโนมัติครบ 4–6 สัปดาห์ |
 | **อาหาร (`food`)** | ถ่ายรูปอาหารหรือฉลาก 7-11 วิเคราะห์ด้วย **Gemini Vision** (คีย์เข้ารหัสใน Android Keystore) หรืออ่านฉลากออฟไลน์ + ชุดเมนูประจำและสรุป Energy / Protein / Sodium *(ค่าประมาณไม่ใช่คำแนะนำทางการแพทย์)* |
 | **น้ำดื่ม (`water`)** | บันทึกปริมาณน้ำพร้อมปุ่มด่วน, รอยอุ้งเท้าแมว 8 รอย และเอฟเฟกต์ Konfetti ฉลองครบเป้า |
 | **เช็กอิน (`checkin`)** | บันทึกอารมณ์และเช็กลิสต์นิสัยประจำวัน 4 ข้อ |
@@ -113,6 +114,22 @@
 - เก็บข้อมูลทั้งหมดในเครื่อง ไม่ต้องสร้างบัญชี แยกการติดตั้งจาก Orange Fit
 - ส่งออกได้ทั้ง **JSON ธรรมดา** และ **ไฟล์เข้ารหัส AES (`.beta`)** เมื่อกำหนดรหัสผ่านอย่างน้อย 10 ตัวอักษร เลือกแยกได้ว่าจะรวมรูปย่อหรือประวัติคำสั่งหรือไม่
 - นำเข้าพร้อมหน้าตัวอย่างตรวจยอด เลือกแก้ข้อขัดแย้ง (conflict) รายวัน/ราย ID ได้ และมีจุดกู้คืนก่อนการนำเข้าล่าสุด *(ขนาดข้อมูลรวมรูปย่ออยู่ภายใต้ข้อจำกัดสมุด 4 MiB)*
+
+---
+
+## ระบบโปรแกรมฝึก & ความปลอดภัย (Training Program v1)
+
+- **ไฟล์ข้อมูลกลาง:** [`app/src/main/assets/training/training_program.json`](app/src/main/assets/training/training_program.json) (`version: 1`) — เก็บหมายเหตุ *ลดไขมันเฉพาะจุดไม่ได้*, ตารางรายสัปดาห์ 7 วัน, คำอธิบาย 4 หมวด, กติกา Deload, คำเตือนรายท่า (`cautions`) และท่าทั้ง 12 ท่าครบ 8 หัวข้อ (รองรับการอัปเดตท่าชุดต่อไปโดยแก้เฉพาะไฟล์ JSON นี้)
+- **ตัวอ่านและคำนวณ ([`TrainingProgram.kt`](app/src/main/java/app/beta/TrainingProgram.kt)):** ใช้ `kotlinx-serialization-json:1.7.3` ที่มีอยู่แล้ว คำนวณช่วงเวลาฝึกจริงจากวอร์มอัพ เซ็ต ครั้ง tempo และเวลาพัก, ผูกตัวเลือก `เบา/ปานกลาง/หนัก` เข้ากับแบบง่าย/ปกติ/ยาก และสลับเป็นแบบไม่มีอุปกรณ์อัตโนมัติ พร้อมคงการแปลชื่อท่าเดิมจากประวัติเก่าและ Orange Fit
+- **หน้าเล่นท่า ([`WorkoutPlayerEngine.kt`](app/src/main/java/app/beta/WorkoutPlayerEngine.kt), [`WorkoutPlayerUi.kt`](app/src/main/java/app/beta/WorkoutPlayerUi.kt)):**
+  - ลำดับ *วอร์มอัพ → ท่าหลัก → คูลดาวน์* ตัวเลขใหญ่ชัดเจนสำหรับตอนนอนบนเสื่อ คงหน้าจอไม่ดับ (`FLAG_KEEP_SCREEN_ON`) และจับเวลาด้วย `SystemClock.elapsedRealtime()`
+  - แถบ tempo นับอัตโนมัติ, ท่าแบบคู่ (`คู่ซ้ายขวา`) / ครั้งต่อข้าง (`ครั้งต่อข้าง`), เทคนิคท้ายเซ็ต (*1.5 Reps*, *Pulses 5*), วงแหวนพัก (`+15 วิ` / `ข้าม`), คาร์ดิโอวงจร `45/15 วิ` และท่ายืดแยกข้าง
+  - เงียบเป็นค่าเริ่มต้นสำหรับหอพัก (เปิด/ปิดการสั่นและเสียงติ๊กเบาๆ `ToneGenerator` ได้ในตั้งค่า) พร้อมโหมดเร่งเวลา **`10x`** เฉพาะ `debug` build และหน้าสรุปที่มี **เบต้าหน้าดีใจ + confetti**
+- **เช็กอาการ, คำเตือนรายท่า, สัปดาห์พัก & ท่าระหว่างวัน ([`WorkoutSafety.kt`](app/src/main/java/app/beta/WorkoutSafety.kt), [`WorkoutSafetyUi.kt`](app/src/main/java/app/beta/WorkoutSafetyUi.kt)):**
+  - ปุ่ม **“เช็กอาการ”** ในหน้าฝึก, ระหว่างเล่นท่า และหน้าสรุป — แยก DOMS (ปกติ), หยุดฝึกวันนี้ (เปลี่ยนเป็นวันพัก + เบต้าหน้าเป็นห่วง) และอาการเร่งด่วน (พบแพทย์ทันที) พร้อมบันทึกลงประวัติรายวัน
+  - ผูกคำเตือนรายท่าเข้ากับอาการที่เลือก (`เข่า` → งอเข่าลึก, `ซี่โครง` → นอนตะแคง/บิดลำตัวเฉพาะแบบยาก, `ไมเกรน` → ระวังกลั้นหายใจ)
+  - รอบ **Deload** ชวนพักเมื่อครบ 4 สัปดาห์ เตือนชัดขึ้นที่ 6 สัปดาห์ และปรับปริมาณอัตโนมัติ 7 วัน (เวท 2 เซ็ต • คาร์ดิโอ 3 รอบ • ท่ายืดและท่าระหว่างวันคงเดิม)
+  - การ์ด **Soleus Pushup** ทุกวันบนหน้า *วันนี้* พร้อมตัวจับเวลาจังหวะ 1 ครั้ง/วินาที, ตัวเลือกเสริมเดิน 10 นาทีหลังมื้อเย็น (ท่า 8) และแจ้งเตือนหลังมื้อเที่ยง/เย็น
 
 ---
 
@@ -152,7 +169,7 @@
 ตั้งค่า `ANDROID_HOME` และ `JAVA_HOME` แล้วรันจากรากรีโป:
 
 ```sh
-# Build ทั้ง Debug และ Release (R8), รัน Unit Tests 59/59 ข้อ และ Lint
+# Build ทั้ง Debug และ Release (R8), รัน Unit Tests และ Lint
 ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug --no-daemon
 
 # ตรวจโครงสร้างบิลด์, Lint สะอาด, JSON schema และลายเซ็น Debug APK
@@ -193,7 +210,12 @@ app/src/main/java/app/beta/
 ├── Notebook.kt             # Welcome (petals), Today (Hero mesh + Bento grid), Chat (Cookie avatar + typing), Profile, Backup
 ├── Planning.kt             # HorizontalPager week strip, Tasks/Events (Swipe), Alarms, Bedside Clock, Finance (Odometer + Donut)
 ├── Care.kt                 # Care Hub และ 7 โมดูลดูแลตัวเอง (workout/food/water/checkin/sleep/health/progress)
-├── CoachUi.kt              # MoveCard, LiveWorkoutSheet, FoodScannerCard, MealSets
+├── CoachUi.kt              # Program (JSON v1), TrainingExerciseCard, DeloadStatusCard, PreCheck, FoodScannerCard, MealSets
+├── TrainingProgram.kt      # ตัวอ่าน training_program.json, คำนวณช่วงเวลา, ผูกระดับ/อุปกรณ์ และแปลชื่อท่าเดิม
+├── WorkoutPlayerEngine.kt  # State machine หน้าเล่นท่าแบบ elapsedRealtime, tempo, คู่/ต่อข้าง, เทคนิคท้ายเซ็ต, วงจรคาร์ดิโอ
+├── WorkoutPlayerUi.kt      # หน้าเล่นท่าเต็มจอ (ตัวเลขใหญ่, สั่น/ติ๊กเงียบค่าเริ่มต้น, 10x debug, เบต้าดีใจ + confetti)
+├── WorkoutSafety.kt        # เกณฑ์เช็กอาการ DOMS/หยุดวันนี้/เร่งด่วน, คำเตือนรายท่า, รอบ Deload และ alarm helpers
+├── WorkoutSafetyUi.kt      # SymptomCheckDialog (เบต้าหน้าเป็นห่วง) และ SoleusPushupCard (จับเวลา 1Hz + เตือนมื้ออาหาร)
 ├── MoneyForm.kt            # ฟอร์มเพิ่ม/แก้ไขรายการการเงิน (Morphing submit button)
 ├── Media.kt                # PhotoPicker, Receipt OCR (ML Kit), Gallery
 ├── Services.kt             # GeminiVisionSettings, AI & Push Server Pairing, PushInbox
@@ -211,7 +233,7 @@ app/src/main/java/app/beta/
 │   │   └── BetaRichWidgets.kt  # Bento grid, liquid wave glass, 8 cat paws, BreakIterator typewriter, Odometer, Donut, Morph button
 │   └── motion/
 │       └── BetaMotion.kt   # Motion tokens, Reduce Motion specs, pressScale, stagger, typing dots, GPU modifiers
-├── Desk.kt                 # ViewModel & UI state orchestration (ไม่ถูกแก้ระหว่างอัปเกรด UI)
+├── Desk.kt                 # ViewModel & UI state orchestration (รวม prefs อุปกรณ์/เสียง/สั่น/Deload)
 ├── Journal.kt              # Room database & atomic transactions
 ├── ReadModel.kt            # Derived read projections สำหรับหน้าจอ
 ├── Backup.kt               # JSON / AES export, import preview & conflict merge
@@ -219,15 +241,20 @@ app/src/main/java/app/beta/
 ├── Coach.kt / FoodVision.kt / Gateway.kt / PushService.kt / Reminders.kt
 └── Looks.kt / Chibi.kt / FrameRun.kt
 
+app/src/main/assets/training/
+└── training_program.json   # ข้อมูลโปรแกรมฝึก v1 (12 ท่า × 8 หัวข้อ, ตาราง 7 วัน, Deload, คำเตือนรายท่า)
 app/proguard-rules.pro      # กฎ R8 / ProGuard สำหรับ Release APK
 app/src/main/res/mipmap/             # ic_launcher.xml, ic_launcher_round.xml (Adaptive Icon + Monochrome)
 app/src/main/res/drawable/           # ic_launcher_background.xml, ic_launcher_monochrome.xml, confetti_{heart,star,paw}.xml
 app/src/main/res/drawable-nodpi/     # ic_launcher_foreground.webp, splash_icon.webp, beta_{normal..wink}.webp (9 อารมณ์) + 75 ลุค & ชิบิ
 app/src/main/res/font/      # mali_*.ttf + ibm_plex_sans_thai_looped_*.ttf
 app/src/test/java/app/beta/
-├── MotionTokensTest.kt     # ตรวจ Tokens, Reduce Motion, Thai >= 1.5x, >= 48dp และ WCAG AA contrast
-├── Phase4QaRenderTest.kt   # Robolectric QA (Light 360dp 200% font + Dark 840dp Tablet + TalkBack)
-├── RenderScreensTest.kt    # เรนเดอร์ภาพตัวอย่างหน้าจอ Strawberry Milk (docs/screens/*.png)
+├── TrainingProgramTest.kt      # ตรวจ schema JSON, 12 ท่า, id ไม่ซ้ำ, ช่วงตัวเลข, แปลชื่อประวัติเก่า
+├── WorkoutPlayerEngineTest.kt  # ตรวจลำดับเล่นท่า, tempo, คู่/ต่อข้าง, 1.5 Reps/Pulses, 10x speed, Deload
+├── WorkoutSafetyTest.kt        # ตรวจ DOMS/หยุด/เร่งด่วน, คำเตือน knee/rib/migraine, รอบ Deload 4–6 สัปดาห์, alarm
+├── MotionTokensTest.kt         # ตรวจ Tokens, Reduce Motion, Thai >= 1.5x, >= 48dp และ WCAG AA contrast
+├── Phase4QaRenderTest.kt       # Robolectric QA (Light 360dp 200% font + Dark 840dp Tablet + TalkBack)
+├── RenderScreensTest.kt        # เรนเดอร์ภาพตัวอย่างหน้าจอ Strawberry Milk (docs/screens/*.png)
 └── AssistantTest.kt, BackupTest.kt, ConsentTest.kt, FoodVisionTest.kt, IntegrityTest.kt, ReadModelTest.kt, UpgradeTest.kt
 ```
 

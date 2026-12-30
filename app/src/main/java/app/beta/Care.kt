@@ -89,11 +89,13 @@ fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go
                     todayDay.text("waterMl").takeIf { it.isNotBlank() }?.let { "$it มล." } ?: "ยังไม่บันทึก"
                 "workout" -> {
                     val w = todayDay.obj("workout")
-                    val p = routine(now.toLocalDate(), w)
-                    val sets = when (prefs["level"]) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
-                    val ids = setIds(p, sets)
+                    val tp = TrainingProgramStore.get(LocalContext.current)
+                    val sched = tp.scheduleFor(now.toLocalDate(), w.text("overrideProgramId"))
+                    val lvl = TrainingLevel.fromLabel(prefs["level"] ?: "ปานกลาง")
+                    val noEq = prefs["noEquipment"] == "true"
+                    val ids = tp.sessionCheckIds(sched, lvl, noEq)
                     val done = ids.count { w.obj("checks").text(it) == "true" }
-                    "${programs.getValue(p)} • $done/${ids.size}"
+                    "${sched.label} • $done/${ids.size}"
                 }
                 "food" ->
                     totals(todayDay.obj("nutrition"))?.let { "${it.kcal} kcal • โปรตีน ${it.protein} ก." }
@@ -1680,6 +1682,122 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
     ) {
         TelemetrySegmented(listOf("ทั่วไป", "Femboy", "พัก"), mode) { d.setting("coach", it) }
         TelemetrySegmented(listOf("เบา", "ปานกลาง", "หนัก"), level) { d.setting("level", it) }
+        if (mode == "Femboy") {
+            val noEq = prefs["noEquipment"] == "true"
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            d.setting("noEquipment", (!noEq).toString())
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        "ฝึกแบบไม่มีอุปกรณ์",
+                        color = t.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "สลับท่าที่ต้องใช้ยางยืดหรือวงกบประตูเป็นแบบไม่มีอุปกรณ์อัตโนมัติ",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(
+                    checked = noEq,
+                    onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        d.setting("noEquipment", it.toString())
+                    },
+                    modifier = Modifier.semantics { contentDescription = "ฝึกแบบไม่มีอุปกรณ์" },
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedThumbColor = t.onLime,
+                            checkedTrackColor = t.lime,
+                        ),
+                )
+            }
+            val vibrateOn = prefs["workoutVibrate"] != "false"
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            d.setting("workoutVibrate", (!vibrateOn).toString())
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "สั่นบอกจังหวะและหมดเวลาพัก",
+                    color = t.ink,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Switch(
+                    checked = vibrateOn,
+                    onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        d.setting("workoutVibrate", it.toString())
+                    },
+                    modifier = Modifier.semantics { contentDescription = "สั่นบอกจังหวะ" },
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedThumbColor = t.onLime,
+                            checkedTrackColor = t.lime,
+                        ),
+                )
+            }
+            val tickOn = prefs["workoutTickSound"] == "true"
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = BetaTouchTarget.min)
+                        .clip(RoundedCornerShape(BetaRadius.sm))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            d.setting("workoutTickSound", (!tickOn).toString())
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        "เสียงติ๊กเบาๆ บอกจังหวะ",
+                        color = t.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "ปิดเป็นค่าเริ่มต้นเพื่อไม่รบกวนในหอพัก",
+                        color = t.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(
+                    checked = tickOn,
+                    onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        d.setting("workoutTickSound", it.toString())
+                    },
+                    modifier = Modifier.semantics { contentDescription = "เสียงติ๊กเบาๆ" },
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedThumbColor = t.onAccent,
+                            checkedTrackColor = t.accent,
+                        ),
+                )
+            }
+        }
 
         // Collapsible readiness summary bar (>=48dp touch target + rotating chevron)
         Row(
@@ -1819,7 +1937,23 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
     }
 
     if (mode == "Femboy") {
-        Program(d, b, key, level, slot, { go("chat") }) { phrase ->
+        val startDate = prefs["programStartDate"].orEmpty()
+        LaunchedEffect(startDate, key) {
+            if (startDate.isBlank()) d.setting("programStartDate", key)
+        }
+        Program(
+            d = d,
+            b = b,
+            key = key,
+            level = level,
+            noEquipment = prefs["noEquipment"] == "true",
+            vibrateEnabled = prefs["workoutVibrate"] != "false",
+            tickSoundEnabled = prefs["workoutTickSound"] == "true",
+            programStartDate = startDate.ifBlank { key },
+            lastDeloadStartDate = prefs["lastDeloadStartDate"].orEmpty(),
+            slot = slot,
+            onOpenChat = { go("chat") },
+        ) { phrase ->
             if (ready) speaker?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "interval")
         }
         return

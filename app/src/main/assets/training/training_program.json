@@ -1,0 +1,1374 @@
+{
+  "version": 1,
+  "programTitle": "โปรแกรมฝึกปั้นก้นสะโพก คาร์ดิโอไร้เสียง และปรับบุคลิกภาพ",
+  "sourceNotice": "ข้อมูลเริ่มต้นรวบรวมจากท่าฝึกเดิมใน Beta-secretary และ Orange-Fit โดยเว้นลิงก์วิดีโอไว้ให้เติมเมื่อได้ข้อมูลต้นฉบับจากโค้ช เนื่องจากไฟล์นี้รองรับการอัปเดตโดยแก้เฉพาะ JSON นี้",
+  "spotReductionNote": {
+    "title": "ลดไขมันเฉพาะจุดไม่ได้",
+    "summary": "การออกกำลังกายท่าใดท่าหนึ่งไม่สามารถสั่งให้ร่างกายลดไขมันเฉพาะส่วนที่ฝึกได้ เช่น เอว หน้าท้อง หรือต้นขา",
+    "details": [
+      "ไขมันทั่วร่างกายจะค่อยๆ ลดลงพร้อมกันเมื่อพลังงานที่รับเข้าน้อยกว่าพลังงานที่ใช้ต่อเนื่องร่วมกับการพักผ่อนที่พอเพียง",
+      "การฝึกเวทช่วยเสริมสร้างกล้ามเนื้อเฉพาะจุด เช่น กล้ามเนื้อก้นและสะโพก เพื่อสร้างสัดส่วนและพยุงบุคลิกภาพ",
+      "การฝึกคาร์ดิโอและการขยับร่างกายระหว่างวันช่วยเพิ่มการใช้พลังงานโดยรวม"
+    ]
+  },
+  "categoryDescriptions": {
+    "เวท": "ฝึกแรงต้านเพื่อเสริมความแข็งแรงและสร้างรูปทรงกล้ามเนื้อก้น สะโพก แกนกลาง และหลังส่วนบน โดยเน้นการคุมจังหวะและมุมข้อต่อ",
+    "คาร์ดิโอ": "ฝึกแบบไร้แรงกระแทกและไร้เสียง เพื่อกระตุ้นระบบหัวใจและหลอดเลือด เพิ่มการใช้พลังงาน และถนอมข้อเข่ากับน่อง",
+    "ระหว่างวัน": "ท่าขยับเบาๆ เพื่อลดอาการตึงล้าจากการนั่งทำงานหน้าคอมเป็นเวลานาน และช่วยรีเซ็ตแนวบุคลิกภาพ",
+    "ยืดเหยียด": "ท่ายืดคลายกล้ามเนื้อส่วนที่หดตึง เช่น บ่า คอ หน้าอก และหลังส่วนล่าง เพื่อเพิ่มช่วงการเคลื่อนไหวและช่วยฟื้นตัว"
+  },
+  "deload": {
+    "title": "กติกาสัปดาห์พัก (Deload)",
+    "everyWeeksMin": 4,
+    "everyWeeksMax": 6,
+    "durationDays": 7,
+    "setReductionPercentMin": 30,
+    "setReductionPercentMax": 50,
+    "effortNote": "ลดจำนวนเซ็ตลงเหลือประมาณครึ่งหนึ่งถึงสองในสามของปกติ หรือลดแรงต้านยางยืดลง และหยุดก่อนถึงจุดหมดแรง",
+    "rules": [
+      "ใช้ทุก 4–6 สัปดาห์ หรือเมื่อมีอาการล้าสะสม นอนไม่พอ หรือความแข็งแรงลดลงต่อเนื่อง",
+      "คงท่าฝึกหลักและฟอร์มที่ถูกต้องไว้ แต่ลดจำนวนเซ็ตหรือใช้แบบง่าย (Regression)",
+      "วันคาร์ดิโอลดเหลือ 3–4 รอบ หรือลดความเร็วให้พูดคุยได้สบาย",
+      "ยังคงท่าระหว่างวันและท่ายืดเหยียดเพื่อช่วยการฟื้นตัว",
+      "หากมีอาการปวดศีรษะหรือเจ็บซี่โครง ให้พักการฝึกและปรึกษาบุคลากรทางการแพทย์หากอาการไม่ดีขึ้น"
+    ]
+  },
+  "weeklySchedule": [
+    {
+      "weekday": 1,
+      "dayNameTh": "จันทร์",
+      "type": "strength",
+      "label": "แรงต้าน",
+      "groupTitle": "วันเวทปั้นก้น",
+      "warmup": {
+        "description": "หมุนไหล่กลับ 15 รอบ สลับโก่งและแอ่นหลังเบาๆ 10 รอบ และยกสะโพกตัวเปล่า 10 ครั้ง เพื่อกระตุ้นก้นและเปิดหัวไหล่",
+        "minutesMin": 5,
+        "minutesMax": 7
+      },
+      "mainIds": [
+        "banded_glute_bridge",
+        "banded_wall_clamshell",
+        "stomach_vacuum_dead_bug",
+        "supine_scapular_retraction",
+        "glute_bridge_march"
+      ],
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch",
+        "supine_knee_to_chest"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 2,
+      "dayNameTh": "อังคาร",
+      "type": "cardio",
+      "label": "คาร์ดิโอ",
+      "groupTitle": "วันคาร์ดิโอไร้เสียง",
+      "warmup": {
+        "description": "เดินย่ำอยู่กับที่ช้าๆ หมุนไหล่และข้อสะโพกเบาๆ เตรียมหัวใจและข้อต่อ",
+        "minutesMin": 3,
+        "minutesMax": 5
+      },
+      "mainIds": [
+        "banded_side_step_touch",
+        "low_impact_butt_kicks",
+        "fast_mat_march"
+      ],
+      "cardioCircuit": {
+        "workSeconds": 45,
+        "restSeconds": 15,
+        "roundsMin": 5,
+        "roundsMax": 6,
+        "moveIds": [
+          "banded_side_step_touch",
+          "low_impact_butt_kicks",
+          "fast_mat_march"
+        ]
+      },
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 3,
+      "dayNameTh": "พุธ",
+      "type": "strength",
+      "label": "แรงต้าน",
+      "groupTitle": "วันเวทปั้นก้น",
+      "warmup": {
+        "description": "หมุนไหล่กลับ 15 รอบ สลับโก่งและแอ่นหลังเบาๆ 10 รอบ และยกสะโพกตัวเปล่า 10 ครั้ง เพื่อกระตุ้นก้นและเปิดหัวไหล่",
+        "minutesMin": 5,
+        "minutesMax": 7
+      },
+      "mainIds": [
+        "banded_glute_bridge",
+        "banded_wall_clamshell",
+        "stomach_vacuum_dead_bug",
+        "supine_scapular_retraction",
+        "glute_bridge_march"
+      ],
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch",
+        "supine_knee_to_chest"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 4,
+      "dayNameTh": "พฤหัสบดี",
+      "type": "cardio",
+      "label": "คาร์ดิโอ",
+      "groupTitle": "วันคาร์ดิโอไร้เสียง",
+      "warmup": {
+        "description": "เดินย่ำอยู่กับที่ช้าๆ หมุนไหล่และข้อสะโพกเบาๆ เตรียมหัวใจและข้อต่อ",
+        "minutesMin": 3,
+        "minutesMax": 5
+      },
+      "mainIds": [
+        "banded_side_step_touch",
+        "low_impact_butt_kicks",
+        "fast_mat_march"
+      ],
+      "cardioCircuit": {
+        "workSeconds": 45,
+        "restSeconds": 15,
+        "roundsMin": 5,
+        "roundsMax": 6,
+        "moveIds": [
+          "banded_side_step_touch",
+          "low_impact_butt_kicks",
+          "fast_mat_march"
+        ]
+      },
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 5,
+      "dayNameTh": "ศุกร์",
+      "type": "strength",
+      "label": "แรงต้าน",
+      "groupTitle": "วันเวทปั้นก้น",
+      "warmup": {
+        "description": "หมุนไหล่กลับ 15 รอบ สลับโก่งและแอ่นหลังเบาๆ 10 รอบ และยกสะโพกตัวเปล่า 10 ครั้ง เพื่อกระตุ้นก้นและเปิดหัวไหล่",
+        "minutesMin": 5,
+        "minutesMax": 7
+      },
+      "mainIds": [
+        "banded_glute_bridge",
+        "banded_wall_clamshell",
+        "stomach_vacuum_dead_bug",
+        "supine_scapular_retraction",
+        "glute_bridge_march"
+      ],
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch",
+        "supine_knee_to_chest"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 6,
+      "dayNameTh": "เสาร์",
+      "type": "cardio",
+      "label": "คาร์ดิโอ",
+      "groupTitle": "วันคาร์ดิโอไร้เสียง",
+      "warmup": {
+        "description": "เดินย่ำอยู่กับที่ช้าๆ หมุนไหล่และข้อสะโพกเบาๆ เตรียมหัวใจและข้อต่อ",
+        "minutesMin": 3,
+        "minutesMax": 5
+      },
+      "mainIds": [
+        "banded_side_step_touch",
+        "low_impact_butt_kicks",
+        "fast_mat_march"
+      ],
+      "cardioCircuit": {
+        "workSeconds": 45,
+        "restSeconds": 15,
+        "roundsMin": 5,
+        "roundsMax": 6,
+        "moveIds": [
+          "banded_side_step_touch",
+          "low_impact_butt_kicks",
+          "fast_mat_march"
+        ]
+      },
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    },
+    {
+      "weekday": 0,
+      "dayNameTh": "อาทิตย์",
+      "type": "rest",
+      "label": "วันพัก",
+      "groupTitle": "วันพักฟื้นกล้ามเนื้อ",
+      "warmup": {
+        "description": "ลุกเดินเบาๆ รอบห้องเพื่อกระตุ้นการไหลเวียนก่อนยืดเหยียด",
+        "minutesMin": 2,
+        "minutesMax": 3
+      },
+      "mainIds": [],
+      "cooldownIds": [
+        "upper_trap_neck_stretch",
+        "doorway_chest_stretch",
+        "supine_knee_to_chest"
+      ],
+      "dailyIds": [
+        "desk_shoulder_reset"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "banded_glute_bridge",
+      "order": 1,
+      "category": "เวท",
+      "nameTh": "ยกสะโพกกับยางยืด",
+      "nameEn": "Banded Glute Bridge",
+      "legacyIds": [
+        "ex-bridge"
+      ],
+      "primaryMuscles": [
+        "ก้นมัดใหญ่ (Gluteus Maximus)"
+      ],
+      "secondaryMuscles": [
+        "ก้นด้านข้าง (Gluteus Medius)",
+        "ต้นขาหลัง (Hamstrings)"
+      ],
+      "equipment": [
+        "ยางยืด",
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "นอนหงาย วางศีรษะพักบนเสื่อ สวมยางยืดเหนือเข่า 2–3 นิ้ว",
+        "ชันเข่า วางส้นเท้าห่างก้นประมาณ 1 คืบ แยกเท้ากว้างเท่าสะโพก",
+        "ม้วนก้นกบเข้าหาตัว กดหลังส่วนล่างแนบเสื่อเพื่อไม่ให้เอวแอ่น",
+        "หายใจออกพร้อมดันส้นเท้ายกสะโพกขึ้นจนลำตัวตรงเป็นเส้นเดียว ดันเข่ากางต้านยางเบาๆ",
+        "บีบแก้มก้นค้างด้านบนแล้วค่อยๆ ผ่อนสะโพกลงช้าๆ"
+      ],
+      "feelTarget": "รู้สึกตึงแน่นที่แก้มก้นทั้งสองข้างและดันเข่าต้านยางออกเบาๆ ตลอดจังหวะ ไม่ปวดหน่วงหลังส่วนล่าง",
+      "commonMistakes": [
+        "แอ่นหลังล่างเกินไปตอนยกสะโพกสูง",
+        "วางเท้าห่างก้นเกินไปจนตึงต้นขาหลังมากกว่าก้น",
+        "กลั้นหายใจระหว่างออกแรงดันขึ้น",
+        "ปล่อยให้เข่าหุบเข้าหากันแทนที่จะดันต้านยาง"
+      ],
+      "volume": {
+        "countType": "ครั้ง",
+        "setsMin": 3,
+        "setsMax": 4,
+        "amountMin": 15,
+        "amountMax": 20,
+        "restSecMin": 60,
+        "restSecMax": 60,
+        "tempo": [
+          {
+            "phase": "ดันขึ้น",
+            "secondsMin": 1,
+            "secondsMax": 1
+          },
+          {
+            "phase": "บีบค้าง",
+            "secondsMin": 2,
+            "secondsMax": 3
+          },
+          {
+            "phase": "ผ่อนลง",
+            "secondsMin": 2,
+            "secondsMax": 3
+          }
+        ],
+        "finisher": "5 ครั้งสุดท้ายทำแบบ 1.5 Reps",
+        "frequency": "3 วันต่อสัปดาห์ (จันทร์ / พุธ / ศุกร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ทำโดยไม่ใช้ยางยืด ลดจำนวนเซ็ตและจำนวนครั้งเพื่อโฟกัสการบีบก้น",
+          "setsMin": 3,
+          "setsMax": 3,
+          "amountMin": 12,
+          "amountMax": 15,
+          "restSecMin": 60,
+          "restSecMax": 60,
+          "equipment": [
+            "เสื่อโยคะ"
+          ]
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: เพิ่มแรงต้านยางยืด ค้างด้านบน 3 วินาที และเพิ่มจังหวะ Pulses ท้ายเซ็ต",
+          "setsMin": 4,
+          "setsMax": 4,
+          "amountMin": 15,
+          "amountMax": 20,
+          "restSecMin": 60,
+          "restSecMax": 75,
+          "tempo": [
+            {
+              "phase": "ดันขึ้น",
+              "secondsMin": 1,
+              "secondsMax": 1
+            },
+            {
+              "phase": "บีบค้าง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            },
+            {
+              "phase": "ผ่อนลง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            }
+          ]
+        },
+        "noEquipment": {
+          "description": "แบบไม่มีอุปกรณ์: ทำ Bodyweight Glute Bridge โดยเน้นบีบก้นค้างด้านบนนานขึ้น",
+          "setsMin": 3,
+          "setsMax": 4,
+          "amountMin": 15,
+          "amountMax": 20,
+          "restSecMin": 45,
+          "restSecMax": 60,
+          "tempo": [
+            {
+              "phase": "ดันขึ้น",
+              "secondsMin": 1,
+              "secondsMax": 1
+            },
+            {
+              "phase": "บีบค้าง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            },
+            {
+              "phase": "ผ่อนลง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            }
+          ],
+          "equipment": [
+            "เสื่อโยคะ"
+          ]
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "banded glute bridge form",
+        "glute bridge with resistance band"
+      ],
+      "cautions": [
+        {
+          "tag": "migraine",
+          "label": "ระวังกลั้นหายใจ",
+          "message": "หายใจต่อเนื่อง อย่ากลั้นหายใจ ช่วยลดโอกาสปวดหัวไมเกรน"
+        }
+      ]
+    },
+    {
+      "id": "banded_wall_clamshell",
+      "order": 2,
+      "category": "เวท",
+      "nameTh": "เปิดเข่าชิดผนัง",
+      "nameEn": "Banded Wall Clamshell",
+      "legacyIds": [
+        "ex-clamshell"
+      ],
+      "primaryMuscles": [
+        "ก้นด้านข้าง (Gluteus Medius)"
+      ],
+      "secondaryMuscles": [
+        "กล้ามเนื้อหมุนสะโพกชั้นลึก (Deep Hip External Rotators)"
+      ],
+      "equipment": [
+        "ยางยืด",
+        "ผนัง",
+        "หมอนรองศีรษะ"
+      ],
+      "steps": [
+        "นอนตะแคงให้แผ่นหลัง ก้น และส้นเท้าแนบชิดผนังเป็นเส้นตรง สวมยางเหนือเข่า",
+        "งอเข่าประมาณ 45 องศา และหนุนหมอนรองศีรษะให้กระดูกคออยู่ในแนวตรง",
+        "ประกบส้นเท้าติดกัน หายใจออกพร้อมเปิดเฉพาะเข่าบนขึ้นช้าๆ ต้านยางโดยไม่ให้สะโพกหงายหนีผนัง",
+        "ค้างด้านบนแล้วผ่อนเข่าลงช้าๆ ทำครบจำนวนแล้วสลับข้าง"
+      ],
+      "feelTarget": "รู้สึกเมื่อยหนึบที่ขอบก้นด้านข้างของขาบน ขณะที่สะโพกนิ่งติดผนัง",
+      "commonMistakes": [
+        "บิดเอวหรือหงายสะโพกไปด้านหลังเพื่อเปิดเข่าให้กว้างขึ้น",
+        "ใช้มือค้ำศีรษะจนคอเอียงพับและเกร็งบ่า",
+        "แยกส้นเท้าออกจากกันขณะเปิดเข่า"
+      ],
+      "volume": {
+        "countType": "ครั้งต่อข้าง",
+        "setsMin": 3,
+        "setsMax": 4,
+        "amountMin": 15,
+        "amountMax": 20,
+        "restSecMin": 45,
+        "restSecMax": 45,
+        "tempo": [
+          {
+            "phase": "เปิดขึ้น",
+            "secondsMin": 1,
+            "secondsMax": 2
+          },
+          {
+            "phase": "ค้าง",
+            "secondsMin": 1,
+            "secondsMax": 2
+          },
+          {
+            "phase": "ผ่อนลง",
+            "secondsMin": 2,
+            "secondsMax": 2
+          }
+        ],
+        "finisher": "Pulses 5 ครั้งตอนจบแต่ละข้าง",
+        "frequency": "3 วันต่อสัปดาห์ (จันทร์ / พุธ / ศุกร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ทำตัวเปล่าไม่ต้องใส่ยางยืด เพื่อจับความรู้สึกกล้ามเนื้อก้นข้าง",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 12,
+          "amountMax": 15,
+          "restSecMin": 45,
+          "restSecMax": 45,
+          "equipment": [
+            "ผนัง",
+            "หมอนรองศีรษะ"
+          ]
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: เพิ่มแรงต้านยางยืดและค้างจุดสูงสุดนาน 2–3 วินาที",
+          "setsMin": 4,
+          "setsMax": 4,
+          "amountMin": 15,
+          "amountMax": 20,
+          "restSecMin": 45,
+          "restSecMax": 60,
+          "tempo": [
+            {
+              "phase": "เปิดขึ้น",
+              "secondsMin": 1,
+              "secondsMax": 1
+            },
+            {
+              "phase": "ค้าง",
+              "secondsMin": 2,
+              "secondsMax": 3
+            },
+            {
+              "phase": "ผ่อนลง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            }
+          ]
+        },
+        "noEquipment": {
+          "description": "แบบไม่มีอุปกรณ์: ทำ Wall Clamshell ตัวเปล่า ชะลอจังหวะลดเข่าลง 3 วินาที",
+          "setsMin": 3,
+          "setsMax": 3,
+          "amountMin": 15,
+          "amountMax": 20,
+          "restSecMin": 45,
+          "restSecMax": 45,
+          "equipment": [
+            "ผนัง",
+            "หมอนรองศีรษะ"
+          ]
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "wall clamshell exercise form",
+        "banded clamshell glute medius"
+      ],
+      "cautions": [
+        {
+          "tag": "rib",
+          "label": "นอนตะแคง",
+          "message": "ถ้านอนทับแล้วเจ็บซี่โครง ให้หยุด"
+        }
+      ]
+    },
+    {
+      "id": "stomach_vacuum_dead_bug",
+      "order": 3,
+      "category": "เวท",
+      "nameTh": "เดดบั๊กร่วมกับเก็บหน้าท้องชั้นลึก",
+      "nameEn": "Stomach Vacuum + Dead Bug",
+      "legacyIds": [
+        "ex-deadbug"
+      ],
+      "primaryMuscles": [
+        "แกนกลางลำตัวชั้นลึก (Transversus Abdominis)"
+      ],
+      "secondaryMuscles": [
+        "หน้าท้องส่วนล่าง (Lower Abs)",
+        "กล้ามเนื้อสะโพกด้านหน้า (Hip Flexors)"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "นอนหงาย วางศีรษะพักบนเสื่อ ยกแขนเหยียดตรงชี้เพดาน และงอเข่ายกขาตั้งฉาก 90 องศา",
+        "เป่าลมออกทางปากยาวๆ พร้อมดึงสะดือกดหลังส่วนล่างแนบเสื่อ",
+        "เหยียดแขนและขาฝั่งตรงข้ามออกไปพร้อมกันช้าๆ โดยหลังล่างไม่ลอยจากพื้น",
+        "ค้างสั้นๆ แล้วดึงกลับท่าเริ่มต้น สลับข้างซ้าย-ขวาพร้อมหายใจต่อเนื่อง"
+      ],
+      "feelTarget": "หลังล่างแนบเสื่อตลอดเวลา รู้สึกหน้าท้องชั้นลึกรัดกระชับรอบเอว ไม่ตึงต้นคอหรือหลังล่าง",
+      "commonMistakes": [
+        "กลั้นหายใจระหว่างเหยียดแขนขา",
+        "หย่อนขาต่ำเกินไปจนหลังล่างแอ่นลอยจากเสื่อ",
+        "ยกศีรษะขึ้นจากพื้นจนเกร็งต้นคอ"
+      ],
+      "volume": {
+        "countType": "คู่ซ้ายขวา",
+        "setsMin": 3,
+        "setsMax": 4,
+        "amountMin": 8,
+        "amountMax": 10,
+        "restSecMin": 45,
+        "restSecMax": 45,
+        "tempo": [
+          {
+            "phase": "เหยียดออก",
+            "secondsMin": 2,
+            "secondsMax": 3
+          },
+          {
+            "phase": "ค้าง",
+            "secondsMin": 1,
+            "secondsMax": 1
+          },
+          {
+            "phase": "ดึงกลับ",
+            "secondsMin": 2,
+            "secondsMax": 2
+          }
+        ],
+        "frequency": "3 วันต่อสัปดาห์ (จันทร์ / พุธ / ศุกร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: แตะส้นเท้าลงพื้นทีละข้างโดยไม่ต้องเหยียดแขนพร้อมกัน",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 6,
+          "amountMax": 8,
+          "restSecMin": 45,
+          "restSecMax": 45
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: เหยียดแขนขาให้ใกล้พื้นมากขึ้นและค้างนานขึ้นโดยหลังยังแนบเสื่อ",
+          "setsMin": 4,
+          "setsMax": 4,
+          "amountMin": 10,
+          "amountMax": 12,
+          "restSecMin": 45,
+          "restSecMax": 60,
+          "tempo": [
+            {
+              "phase": "เหยียดออก",
+              "secondsMin": 3,
+              "secondsMax": 3
+            },
+            {
+              "phase": "ค้าง",
+              "secondsMin": 2,
+              "secondsMax": 2
+            },
+            {
+              "phase": "ดึงกลับ",
+              "secondsMin": 2,
+              "secondsMax": 2
+            }
+          ]
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนพื้นเรียบหรือเสื่อโยคะได้ทันที"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "dead bug exercise lower back flat",
+        "dead bug core control"
+      ],
+      "cautions": [
+        {
+          "tag": "migraine",
+          "label": "ระวังกลั้นหายใจ",
+          "message": "หายใจต่อเนื่อง อย่ากลั้นหายใจ ช่วยลดโอกาสปวดหัวไมเกรน"
+        }
+      ]
+    },
+    {
+      "id": "supine_scapular_retraction",
+      "order": 4,
+      "category": "เวท",
+      "nameTh": "นอนหงายบีบสะบักล็อกศอก",
+      "nameEn": "Supine Elbow-Locked Scapular Retraction",
+      "legacyIds": [
+        "ex-retraction",
+        "pr-retraction"
+      ],
+      "primaryMuscles": [
+        "ร่องสะบัก (Rhomboids)",
+        "หลังกลางและล่าง (Middle & Lower Trapezius)"
+      ],
+      "secondaryMuscles": [
+        "กล้ามเนื้อหมุนข้อไหล่ชั้นลึก (Rotator Cuff)"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "นอนหงายชันเข่า วางต้นแขนแนบลำตัว งอศอกตั้งฉาก 90 องศา แบะข้อมือออกด้านข้างเล็กน้อย",
+        "ดึงบ่าลงห่างจากใบหูให้หัวไหล่ผ่อนคลาย",
+        "หายใจออกแล้วบีบสะบักทั้งสองข้างเข้าหากันพร้อมกดจมลงเสื่อโดยไม่ใช้ศอกดันพื้น",
+        "ค้างไว้ 5 วินาที แล้วค่อยๆ คลายกลับท่าเริ่มต้น"
+      ],
+      "feelTarget": "รู้สึกเมื่อยตึงหนึบๆ ที่ร่องกลางหลังระหว่างสะบักเท่านั้น หัวไหล่ด้านบนและข้างต้องผ่อนคลาย",
+      "commonMistakes": [
+        "ใช้ศอกดันพื้นจนหน้าอกแอ่นลอย",
+        "เผลอยักไหล่ขึ้นหาหู",
+        "เกร็งต้นคอหรือหน้าท้องแทนร่องสะบัก"
+      ],
+      "volume": {
+        "countType": "ครั้ง",
+        "setsMin": 3,
+        "setsMax": 3,
+        "amountMin": 10,
+        "amountMax": 12,
+        "restSecMin": 45,
+        "restSecMax": 45,
+        "tempo": [
+          {
+            "phase": "บีบเข้า",
+            "secondsMin": 1,
+            "secondsMax": 1
+          },
+          {
+            "phase": "บีบค้าง",
+            "secondsMin": 5,
+            "secondsMax": 5
+          },
+          {
+            "phase": "คลายออก",
+            "secondsMin": 2,
+            "secondsMax": 2
+          }
+        ],
+        "frequency": "3 วันต่อสัปดาห์ (จันทร์ / พุธ / ศุกร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: เหยียดแขนตรงข้างลำตัว หงายฝ่ามือ แล้วบีบสะบักเบาๆ ค้างสั้นลง",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 8,
+          "amountMax": 10,
+          "restSecMin": 45,
+          "restSecMax": 45,
+          "tempo": [
+            {
+              "phase": "บีบเข้า",
+              "secondsMin": 1,
+              "secondsMax": 1
+            },
+            {
+              "phase": "บีบค้าง",
+              "secondsMin": 3,
+              "secondsMax": 3
+            },
+            {
+              "phase": "คลายออก",
+              "secondsMin": 2,
+              "secondsMax": 2
+            }
+          ]
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ถือขวดน้ำเล็กในมือขณะบีบสะบักค้างไว้ 5 วินาที",
+          "setsMin": 3,
+          "setsMax": 4,
+          "amountMin": 12,
+          "amountMax": 15,
+          "restSecMin": 45,
+          "restSecMax": 60,
+          "equipment": [
+            "เสื่อโยคะ",
+            "ขวดน้ำเล็ก"
+          ]
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนเสื่อหรือพื้นเรียบได้ทันที"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "supine scapular retraction",
+        "floor scapular squeeze posture"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "glute_bridge_march",
+      "order": 5,
+      "category": "เวท",
+      "nameTh": "สะพานโค้งยกเข่าสลับข้าง",
+      "nameEn": "Glute Bridge March",
+      "legacyIds": [
+        "ex-bridge-march",
+        "pr-bridge-march"
+      ],
+      "primaryMuscles": [
+        "ก้นมัดใหญ่ (Gluteus Maximus)",
+        "ก้นด้านข้าง (Gluteus Medius)"
+      ],
+      "secondaryMuscles": [
+        "แกนกลางลำตัวชั้นลึก (Transversus Abdominis)",
+        "ต้นขาหลัง (Hamstrings)"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "นอนหงายชันเข่า ดึงส้นเท้าเข้าใกล้ก้น",
+        "ดันสะโพกขึ้นจนลำตัวตรง บีบก้นค้างไว้และเกร็งหน้าท้องล่างพยุงตัว",
+        "หายใจออกค่อยๆ ยกเข่าเข้าหาอกทีละข้าง ค้าง 1–2 วินาทีโดยไม่ให้สะโพกตกหรือเอียง",
+        "วางเท้ากลับเบาๆ แล้วสลับข้างซ้าย-ขวา"
+      ],
+      "feelTarget": "แก้มก้นข้างที่เหยียบพื้นเกร็งแน่น และหน้าท้องล่างล็อกตัวนิ่งไม่ให้เอวบิดไปมา",
+      "commonMistakes": [
+        "สะโพกตกหรือส่ายซ้าย-ขวาตอนยกขา",
+        "วางเท้าห่างก้นเกินไปจนตะคริวกินต้นขาหลัง",
+        "ยกเข่ากระชากเร็วเกินไปจนคุมสะโพกไม่ได้"
+      ],
+      "volume": {
+        "countType": "คู่ซ้ายขวา",
+        "setsMin": 3,
+        "setsMax": 4,
+        "amountMin": 8,
+        "amountMax": 10,
+        "restSecMin": 60,
+        "restSecMax": 60,
+        "tempo": [
+          {
+            "phase": "ยกขา",
+            "secondsMin": 2,
+            "secondsMax": 2
+          },
+          {
+            "phase": "ค้าง",
+            "secondsMin": 1,
+            "secondsMax": 2
+          },
+          {
+            "phase": "วางลง",
+            "secondsMin": 2,
+            "secondsMax": 2
+          }
+        ],
+        "frequency": "3 วันต่อสัปดาห์ (จันทร์ / พุธ / ศุกร์)",
+        "safetyNote": "ไม่กดเข่าเข้าหาซี่โครงและไม่ทับซี่โครง"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ยกส้นเท้าลอยพ้นพื้นเพียง 2–3 ซม. (Mini March)",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 8,
+          "amountMax": 8,
+          "restSecMin": 60,
+          "restSecMax": 60
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: สวมยางยืดเหนือเข่าหรือยกแขนกอดอกเพื่อเพิ่มความท้าทายการทรงตัว",
+          "setsMin": 4,
+          "setsMax": 4,
+          "amountMin": 10,
+          "amountMax": 12,
+          "restSecMin": 60,
+          "restSecMax": 60,
+          "equipment": [
+            "เสื่อโยคะ",
+            "ยางยืด"
+          ]
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนเสื่อโยคะได้ทันที"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "glute bridge march form",
+        "glute bridge march stability"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "banded_side_step_touch",
+      "order": 6,
+      "category": "คาร์ดิโอ",
+      "nameTh": "ก้าวข้างสลับแตะเท้าต้านยาง",
+      "nameEn": "Banded Side Step Touch",
+      "legacyIds": [
+        "c-sidestep"
+      ],
+      "primaryMuscles": [
+        "ก้นด้านข้าง (Gluteus Medius)",
+        "ต้นขาด้านนอก"
+      ],
+      "secondaryMuscles": [
+        "ระบบหัวใจและหลอดเลือด",
+        "แกนกลางลำตัว"
+      ],
+      "equipment": [
+        "ยางยืด",
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "สวมยางยืดเหนือเข่า 2–3 นิ้ว ย่อเข่าและพับสะโพกไปด้านหลังเล็กน้อย",
+        "ก้าวเท้าออกด้านข้างแล้วลากอีกเท้ามาแตะ สลับซ้าย-ขวาต่อเนื่อง",
+        "คุมเข่าให้ดันต้านยางไม่หุบเข้าด้านใน และหายใจเข้า-ออกสม่ำเสมอ"
+      ],
+      "feelTarget": "รู้สึกอุ่นและตึงข้างสะโพกพร้อมหัวใจเต้นในระดับเหนื่อยพอดี ลงน้ำหนักเต็มฝ่าเท้านุ่มนวล",
+      "commonMistakes": [
+        "กระโดดหรือกระแทกเท้าแรงจนเกิดเสียงและสะเทือนเข่า",
+        "เข่าหุบเข้าด้านใน",
+        "ยืดตัวตรงแข็งจนสะโพกด้านข้างไม่ทำงาน"
+      ],
+      "volume": {
+        "countType": "ทำเป็นวินาที",
+        "setsMin": 5,
+        "setsMax": 6,
+        "amountMin": 45,
+        "amountMax": 45,
+        "restSecMin": 15,
+        "restSecMax": 15,
+        "speed": "40–50 ก้าวต่อนาที",
+        "frequency": "3 วันต่อสัปดาห์ (อังคาร / พฤหัสบดี / เสาร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ถอดยางยืดและก้าวช้าลง เน้นคุมจังหวะหายใจ",
+          "setsMin": 3,
+          "setsMax": 4,
+          "amountMin": 30,
+          "amountMax": 40,
+          "restSecMin": 20,
+          "restSecMax": 30,
+          "equipment": [
+            "เสื่อโยคะ"
+          ]
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ย่อสะโพกต่ำลงเล็กน้อยหรือเพิ่มแรงต้านยางยืดและทำครบ 6 รอบ",
+          "setsMin": 6,
+          "setsMax": 6,
+          "amountMin": 45,
+          "amountMax": 50,
+          "restSecMin": 10,
+          "restSecMax": 15
+        },
+        "noEquipment": {
+          "description": "แบบไม่มีอุปกรณ์: ทำ Side Step Touch ตัวเปล่า แกว่งแขนประกอบเพื่อคงอัตราการเต้นหัวใจ",
+          "setsMin": 5,
+          "setsMax": 6,
+          "amountMin": 45,
+          "amountMax": 45,
+          "restSecMin": 15,
+          "restSecMax": 15,
+          "equipment": [
+            "เสื่อโยคะ"
+          ]
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "banded side step touch",
+        "low impact side step cardio"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "low_impact_butt_kicks",
+      "order": 7,
+      "category": "คาร์ดิโอ",
+      "nameTh": "พับเข่าไปด้านหลังสลับเปิดแขน",
+      "nameEn": "Low-Impact Butt Kicks + Arm Openers",
+      "legacyIds": [
+        "c-buttkicks"
+      ],
+      "primaryMuscles": [
+        "ต้นขาหลัง (Hamstrings)",
+        "หลังบนและสะบัก"
+      ],
+      "secondaryMuscles": [
+        "ระบบหัวใจและหลอดเลือด",
+        "ไหล่ด้านหลัง"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "ยืนแยกเท้ากว้างเท่าสะโพก ถ่ายน้ำหนักซ้าย-ขวาแบบมีเท้าข้างหนึ่งแตะพื้นตลอดเวลา",
+        "พับส้นเท้าขึ้นมาแตะใกล้ก้นสลับซ้าย-ขวาต่อเนื่องโดยไม่กระโดด",
+        "จังหวะพับขาให้ดึงศอกไปด้านหลังเปิดหน้าอกบีบสะบักเบาๆ พร้อมหายใจเป็นจังหวะ"
+      ],
+      "feelTarget": "รู้สึกต้นขาหลังทำงาน หน้าอกเปิดและสะบักบีบคลายไหล่ห่อ โดยไม่มีแรงกระแทกเข่าหรือน่อง",
+      "commonMistakes": [
+        "กระโดดจนเกิดแรงกระแทกที่เข่าและน่อง",
+        "ยักไหล่ขึ้นหาหูตอนดึงศอกกลับ",
+        "กลั้นหายใจระหว่างเร่งจังหวะ"
+      ],
+      "volume": {
+        "countType": "ทำเป็นวินาที",
+        "setsMin": 5,
+        "setsMax": 6,
+        "amountMin": 45,
+        "amountMax": 45,
+        "restSecMin": 15,
+        "restSecMax": 15,
+        "speed": "50–60 ครั้งต่อนาที",
+        "frequency": "3 วันต่อสัปดาห์ (อังคาร / พฤหัสบดี / เสาร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ชะลอจังหวะก้าวและพับเข่าเท่าที่สบาย",
+          "setsMin": 3,
+          "setsMax": 4,
+          "amountMin": 30,
+          "amountMax": 40,
+          "restSecMin": 20,
+          "restSecMax": 30
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: เพิ่มความเร็วการพับขาและบีบสะบักให้ชัดขึ้นทุกครั้งที่ดึงศอก",
+          "setsMin": 6,
+          "setsMax": 6,
+          "amountMin": 45,
+          "amountMax": 50,
+          "restSecMin": 10,
+          "restSecMax": 15
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนพื้นเรียบหรือเสื่อโยคะได้ทันที"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "low impact butt kicks no jumping",
+        "butt kicks arm openers cardio"
+      ],
+      "cautions": [
+        {
+          "tag": "knee",
+          "label": "งอเข่าลึก",
+          "message": "ถ้าแผลที่เข่ายังไม่หายดี งอแค่เท่าที่ไม่ตึงแผล หรือข้ามไปก่อน"
+        },
+        {
+          "tag": "migraine",
+          "label": "ระวังกลั้นหายใจ",
+          "message": "หายใจต่อเนื่อง อย่ากลั้นหายใจ ช่วยลดโอกาสปวดหัวไมเกรน"
+        }
+      ]
+    },
+    {
+      "id": "fast_mat_march",
+      "order": 8,
+      "category": "คาร์ดิโอ",
+      "nameTh": "เดินเร็วอยู่กับที่บนเสื่อ",
+      "nameEn": "Fast Mat March",
+      "legacyIds": [
+        "c-march"
+      ],
+      "primaryMuscles": [
+        "ระบบหัวใจและหลอดเลือด",
+        "แกนกลางลำตัว"
+      ],
+      "secondaryMuscles": [
+        "สะโพกด้านหน้า (Hip Flexors)",
+        "ต้นขา"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "ยืนบนเสื่อ ยืดตัวตรง กดไหล่ห่างหู และแขม่วสะดือกระชับไว้ประมาณ 30%",
+        "เดินย่ำเท้าเร็วขึ้น-ลงสลับซ้าย-ขวา แกว่งแขนข้างลำตัวตามจังหวะ",
+        "วางปลายเท้าแล้วถ่ายลงส้นเท้าอย่างนุ่มนวลไร้เสียง ห้ามกลั้นหายใจ"
+      ],
+      "feelTarget": "รู้สึกหน้าท้องกระชับ อัตราการเต้นหัวใจคงที่ และลงเท้านุ่มนวลไร้เสียง",
+      "commonMistakes": [
+        "กระแทกส้นเท้าแรงบนพื้น",
+        "ก้มหน้ามองพื้นจนคอและบ่าเกร็ง",
+        "หลังแอ่นหรือปล่อยหน้าท้องคลายตัวหมด"
+      ],
+      "volume": {
+        "countType": "ทำเป็นวินาที",
+        "setsMin": 5,
+        "setsMax": 6,
+        "amountMin": 45,
+        "amountMax": 45,
+        "restSecMin": 15,
+        "restSecMax": 15,
+        "speed": "100–120 ก้าวต่อนาที",
+        "frequency": "3 วันต่อสัปดาห์ (อังคาร / พฤหัสบดี / เสาร์)"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: เดินย่ำช้าลง ยกเข่าต่ำลง และพักนานขึ้น",
+          "setsMin": 3,
+          "setsMax": 4,
+          "amountMin": 30,
+          "amountMax": 40,
+          "restSecMin": 20,
+          "restSecMax": 30
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ยกเข่าสูงขึ้นถึงระดับสะโพกและแกว่งแขนแรงขึ้นโดยยังลงเท้านุ่ม",
+          "setsMin": 6,
+          "setsMax": 6,
+          "amountMin": 45,
+          "amountMax": 50,
+          "restSecMin": 10,
+          "restSecMax": 15
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนพื้นเรียบหรือเสื่อโยคะได้ทันที"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "fast march in place low impact cardio",
+        "quiet apartment cardio march"
+      ],
+      "cautions": [
+        {
+          "tag": "rib",
+          "label": "บิดลำตัว (เฉพาะแบบยาก)",
+          "message": "ถ้ายังเจ็บซี่โครง ให้ใช้แบบปกติ",
+          "onlyVariant": "progression"
+        }
+      ]
+    },
+    {
+      "id": "desk_shoulder_reset",
+      "order": 9,
+      "category": "ระหว่างวัน",
+      "nameTh": "พักจากโต๊ะหมุนไหล่และเดินคลายเส้น",
+      "nameEn": "Desk Shoulder Roll & Reset",
+      "legacyIds": [
+        "wu-shoulders",
+        "rest-stretch"
+      ],
+      "primaryMuscles": [
+        "หัวไหล่",
+        "บ่าด้านบนและสะบัก"
+      ],
+      "secondaryMuscles": [
+        "กล้ามเนื้อหน้าอก",
+        "กล้ามเนื้อคอ"
+      ],
+      "equipment": [
+        "ไม่มีอุปกรณ์"
+      ],
+      "steps": [
+        "ลุกขึ้นยืนหรือนั่งตัวตรง ปล่อยบ่าผ่อนคลาย",
+        "หมุนไหล่ไปด้านหลังเป็นวงกว้างช้าๆ 15 รอบ เพื่อเปิดหน้าอก",
+        "เดินยืดเส้นเบาๆ 2–3 นาทีเพื่อลดอาการล้าจากการนั่งทำงาน"
+      ],
+      "feelTarget": "รู้สึกบ่าและหน้าอกคลายตัว โล่งขึ้นหลังลุกจากโต๊ะทำงาน",
+      "commonMistakes": [
+        "หมุนไหล่เร็วเกินไปจนเกร็งคอ",
+        "เผลอหมุนไหล่ห่อไปด้านหน้าอย่างเดียว",
+        "ยื่นคางไปข้างหน้าขณะหมุนไหล่"
+      ],
+      "volume": {
+        "countType": "ทำต่อเนื่องเป็นนาที",
+        "setsMin": 1,
+        "setsMax": 2,
+        "amountMin": 2,
+        "amountMax": 3,
+        "frequency": "ทุกวัน ระหว่างช่วงพักจากการนั่งทำงาน"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: นั่งหมุนไหล่เบาๆ 10 รอบแล้วพักสายตา 1 นาที",
+          "setsMin": 1,
+          "setsMax": 1,
+          "amountMin": 1,
+          "amountMax": 2
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: เพิ่มท่ายืดเปิดอกและเดินเร็วเบาๆ 5 นาที",
+          "setsMin": 1,
+          "setsMax": 2,
+          "amountMin": 4,
+          "amountMax": 5
+        },
+        "noEquipment": {
+          "description": "ทำได้ทุกที่โดยไม่ต้องใช้อุปกรณ์"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "desk shoulder rolls posture break",
+        "seated shoulder reset"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "upper_trap_neck_stretch",
+      "order": 10,
+      "category": "ยืดเหยียด",
+      "nameTh": "ยืดบ่าและคอแก้คอเอียง",
+      "nameEn": "Upper Trapezius Neck Stretch",
+      "legacyIds": [
+        "cd-trap",
+        "pr-trap"
+      ],
+      "primaryMuscles": [
+        "บ่าด้านบน (Upper Trapezius)"
+      ],
+      "secondaryMuscles": [
+        "กล้ามเนื้อคอข้าง (Lateral Neck Muscles)"
+      ],
+      "equipment": [
+        "ไม่มีอุปกรณ์"
+      ],
+      "steps": [
+        "นั่งหรือยืนตัวตรง กดไหล่ทั้งสองข้างลงสบายๆ",
+        "เอียงศีรษะไปด้านตรงข้ามกับบ่าที่ต้องการยืด พร้อมลดไหล่ฝั่งที่ยืดลง (สามารถไขว้มือไว้ด้านหลังได้)",
+        "ค้างไว้ 20–30 วินาที หายใจลึกช้าๆ ไม่กลั้นหายใจ แล้วสลับข้าง"
+      ],
+      "feelTarget": "รู้สึกตึงยืดสบายๆ ด้านข้างคอและบ่า โดยไม่มีอาการเจ็บแปลบหรือชา",
+      "commonMistakes": [
+        "ดึงศีรษะแรงเกินไปด้วยมือ",
+        "ยกบ่าฝั่งที่ยืดตามขึ้นหาหู",
+        "เอียงลำตัวตามแทนที่จะเอียงเฉพาะคอ"
+      ],
+      "volume": {
+        "countType": "ค้างเป็นวินาที",
+        "setsMin": 2,
+        "setsMax": 3,
+        "amountMin": 20,
+        "amountMax": 30,
+        "restSecMin": 10,
+        "restSecMax": 15,
+        "frequency": "ทุกวันหลังฝึกหรือหลังทำงานหน้าคอม",
+        "asymmetricSides": {
+          "note": "ปรับจำนวนรอบไม่เท่ากันเพื่อคลายฝั่งที่ตึงกว่า",
+          "sides": [
+            {
+              "side": "ขวา",
+              "setsMin": 2,
+              "setsMax": 3
+            },
+            {
+              "side": "ซ้าย",
+              "setsMin": 1,
+              "setsMax": 1
+            }
+          ]
+        }
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: เอียงคอเบาๆ ค้างเพียง 15–20 วินาทีโดยไม่ไขว้มือหลัง",
+          "setsMin": 1,
+          "setsMax": 2,
+          "amountMin": 15,
+          "amountMax": 20
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ค้างรอบละ 30–40 วินาที พร้อมหายใจออกยาวเพื่อคลายกล้ามเนื้อ",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 30,
+          "amountMax": 40
+        },
+        "noEquipment": {
+          "description": "ทำได้ทุกที่โดยไม่ต้องใช้อุปกรณ์"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "upper trapezius stretch physical therapy",
+        "gentle neck side stretch"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "doorway_chest_stretch",
+      "order": 11,
+      "category": "ยืดเหยียด",
+      "nameTh": "ยืดอกที่วงกบประตู",
+      "nameEn": "Doorway Chest Stretch",
+      "legacyIds": [
+        "cd-chest",
+        "rest-chest"
+      ],
+      "primaryMuscles": [
+        "กล้ามเนื้อหน้าอก (Pectoralis Major & Minor)"
+      ],
+      "secondaryMuscles": [
+        "หัวไหล่ด้านหน้า (Anterior Deltoid)"
+      ],
+      "equipment": [
+        "วงกบประตู"
+      ],
+      "steps": [
+        "วางปลายแขนข้างวงกบประตู งอศอกประมาณ 90 องศา",
+        "ก้าวเท้าไปด้านหน้าหนึ่งก้าวอย่างช้าๆ",
+        "เปิดหน้าอกไปข้างหน้าเบาๆ จนรู้สึกตึงหน้าอกสบายๆ ค้างไว้ 30 วินาที พร้อมหายใจลึก"
+      ],
+      "feelTarget": "รู้สึกหน้าอกเปิดและตึงสบาย ไม่เจ็บแปลบที่ข้อไหล่ด้านหน้า",
+      "commonMistakes": [
+        "แอ่นหลังล่างแทนที่จะเปิดหน้าอก",
+        "วางศอกสูงเกินไหล่จนกดทับข้อไหล่",
+        "ดันตัวแรงเกินไปจนเจ็บหัวไหล่"
+      ],
+      "volume": {
+        "countType": "ค้างเป็นวินาที",
+        "setsMin": 2,
+        "setsMax": 2,
+        "amountMin": 30,
+        "amountMax": 30,
+        "restSecMin": 15,
+        "restSecMax": 15,
+        "frequency": "ทุกวันหลังฝึกหรือวันพัก"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: ลดความกว้างการก้าวเท้าและค้าง 20 วินาที",
+          "setsMin": 1,
+          "setsMax": 2,
+          "amountMin": 20,
+          "amountMax": 20
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ปรับระดับศอกสองมุม (ต่ำและระดับไหล่) ค้างมุมละ 30–40 วินาที",
+          "setsMin": 2,
+          "setsMax": 3,
+          "amountMin": 30,
+          "amountMax": 40
+        },
+        "noEquipment": {
+          "description": "แบบไม่มีอุปกรณ์: ประสานมือด้านหลังหรือกางแขนเปิดอกในท่ายืน ค้าง 30 วินาที",
+          "setsMin": 2,
+          "setsMax": 2,
+          "amountMin": 30,
+          "amountMax": 30,
+          "equipment": [
+            "ไม่มีอุปกรณ์"
+          ]
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "doorway chest stretch form",
+        "pectoralis stretch rounded shoulders"
+      ],
+      "cautions": []
+    },
+    {
+      "id": "supine_knee_to_chest",
+      "order": 12,
+      "category": "ยืดเหยียด",
+      "nameTh": "นอนกอดเข่าชิดอก",
+      "nameEn": "Supine Knee-to-Chest Stretch",
+      "legacyIds": [
+        "cd-knee"
+      ],
+      "primaryMuscles": [
+        "หลังส่วนล่าง (Lower Back)",
+        "ก้นมัดใหญ่ (Gluteus Maximus)"
+      ],
+      "secondaryMuscles": [
+        "สะโพกด้านหลัง"
+      ],
+      "equipment": [
+        "เสื่อโยคะ"
+      ],
+      "steps": [
+        "นอนหงาย วางศีรษะและบ่าผ่อนคลายบนเสื่อ",
+        "ค่อยๆ ยกเข่าเข้ามาใกล้หน้าอก ใช้มือประคองใต้ต้นขาหรือหน้าแข้งเบาๆ",
+        "ค้างไว้ 30 วินาที หายใจเข้า-ออกลึกๆ เพื่อคลายหลังล่าง"
+      ],
+      "feelTarget": "รู้สึกคลายตัวบริเวณหลังส่วนล่างและแก้มก้น โดยไม่มีแรงกดเจ็บที่ซี่โครง",
+      "commonMistakes": [
+        "ดึงเข่ากดแน่นจนทับซี่โครงหรือก้นลอยสูงเกินไป",
+        "ยกศีรษะและบ่าเกร็งตาม",
+        "กลั้นหายใจขณะค้างท่า"
+      ],
+      "volume": {
+        "countType": "ค้างเป็นวินาที",
+        "setsMin": 1,
+        "setsMax": 2,
+        "amountMin": 30,
+        "amountMax": 30,
+        "restSecMin": 10,
+        "restSecMax": 15,
+        "frequency": "หลังวันเวทและวันพัก",
+        "safetyNote": "ดึงเข่าเพียงเบาๆ ไม่ให้กดทับซี่โครง"
+      },
+      "variations": {
+        "regression": {
+          "description": "ลดความยาก: กอดทีละข้างสลับกันโดยชันเข่าอีกข้างไว้",
+          "setsMin": 1,
+          "setsMax": 2,
+          "amountMin": 20,
+          "amountMax": 30
+        },
+        "progression": {
+          "description": "เพิ่มความยาก: ค้างรอบละ 40–45 วินาที พร้อมแกว่งเข่าเบาๆ ซ้าย-ขวา",
+          "setsMin": 2,
+          "setsMax": 2,
+          "amountMin": 40,
+          "amountMax": 45
+        },
+        "noEquipment": {
+          "description": "ท่านี้ไม่ต้องใช้อุปกรณ์เพิ่ม สามารถฝึกบนเสื่อโยคะหรือที่นอนค่อนข้างแน่นได้"
+        }
+      },
+      "videos": [],
+      "searchKeywords": [
+        "supine knee to chest stretch",
+        "gentle lower back stretch lying down"
+      ],
+      "cautions": [
+        {
+          "tag": "knee",
+          "label": "งอเข่าลึก",
+          "message": "ถ้าแผลที่เข่ายังไม่หายดี งอแค่เท่าที่ไม่ตึงแผล หรือข้ามไปก่อน"
+        }
+      ]
+    }
+  ]
+}

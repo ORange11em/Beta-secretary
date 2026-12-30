@@ -56,7 +56,7 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           cp app/build/outputs/apk/release/app-release.apk "${REL_APK}"
           cp app/build/outputs/apk/debug/app-debug.apk "${DBG_APK}"
-          NOTES="อัปเดตธีม **Strawberry Milk Pastel + Material 3 Expressive + มาสคอตเบต้า 9 อารมณ์** อัตโนมัติจาก branch \`main\` (commit \`${SHORT_SHA}\`) — แนะนำดาวน์โหลด \`${REL_APK}\` (เปิด R8 Minify ลื่นพิเศษ ~78 MB เซ็นด้วย debug key ติดตั้งทดสอบบนมือถือได้ทันที) หรือ \`${DBG_APK}\` (~94 MB)"
+          NOTES="อัปเดต **Training Program v1 (JSON) + หน้าเล่นท่า (tempo/1.5 Reps/Pulses 5/10x debug) + เช็กอาการ/คำเตือนรายท่า + สัปดาห์พัก (Deload) + การ์ด Soleus Pushup & แจ้งเตือนมื้ออาหาร** บนธีม **Strawberry Milk Pastel** อัตโนมัติจาก branch \`main\` (commit \`${SHORT_SHA}\`) — แนะนำดาวน์โหลด \`${REL_APK}\` (เปิด R8 Minify เซ็นด้วย debug key ติดตั้งทดสอบบนมือถือได้ทันที) หรือ \`${DBG_APK}\`"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${REL_APK}" "${DBG_APK}" --clobber
             gh release edit "${TAG}" \
