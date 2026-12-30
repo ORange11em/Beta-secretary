@@ -1,7 +1,10 @@
 package app.beta.ui.motion
 
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -12,6 +15,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,8 +41,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,6 +80,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -104,7 +113,7 @@ object BetaMotionDuration {
     const val medium: Int = 250
     const val long: Int = 400
     const val extra: Int = 500
-    const val staggerStep: Int = 40
+    const val staggerStep: Int = 50
     const val staggerCap: Int = 8
 }
 
@@ -133,9 +142,40 @@ object BetaMotionSpring {
 }
 
 /**
- * Reduce-Motion-aware AnimationSpec builders.
+ * Reduce-Motion-aware AnimationSpec builders pulling directly from [MaterialTheme.motionScheme]
+ * inside Composable scopes.
  */
 object BetaMotionSpec {
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    fun <T> fastSpatial(reduceMotion: Boolean = BetaThemeTokens.reduceMotion): FiniteAnimationSpec<T> =
+        if (reduceMotion) tween(durationMillis = BetaMotionDuration.reducedFade)
+        else MaterialTheme.motionScheme.fastSpatialSpec()
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    fun <T> defaultSpatial(reduceMotion: Boolean = BetaThemeTokens.reduceMotion): FiniteAnimationSpec<T> =
+        if (reduceMotion) tween(durationMillis = BetaMotionDuration.reducedFade)
+        else MaterialTheme.motionScheme.defaultSpatialSpec()
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    fun <T> slowSpatial(reduceMotion: Boolean = BetaThemeTokens.reduceMotion): FiniteAnimationSpec<T> =
+        if (reduceMotion) tween(durationMillis = BetaMotionDuration.reducedFade)
+        else MaterialTheme.motionScheme.slowSpatialSpec()
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    fun <T> fastEffects(reduceMotion: Boolean = BetaThemeTokens.reduceMotion): FiniteAnimationSpec<T> =
+        if (reduceMotion) tween(durationMillis = BetaMotionDuration.reducedFade)
+        else MaterialTheme.motionScheme.fastEffectsSpec()
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    fun <T> defaultEffects(reduceMotion: Boolean = BetaThemeTokens.reduceMotion): FiniteAnimationSpec<T> =
+        if (reduceMotion) tween(durationMillis = BetaMotionDuration.reducedFade)
+        else MaterialTheme.motionScheme.defaultEffectsSpec()
+
     fun <T> enterTween(
         reduceMotion: Boolean,
         durationMillis: Int = BetaMotionDuration.medium,
@@ -196,94 +236,150 @@ object BetaMotionSpec {
 }
 
 // ===========================================================================
-// 2. Navigation & Container Transitions (Reduce Motion Safe)
+// 2. Navigation & Container Transitions (Reduce Motion & Predictive Back Safe)
 // ===========================================================================
 
 object BetaTransitions {
-    /** Shared Axis X enter transition for peer-level screens (bottom nav tabs). */
-    fun sharedAxisXEnter(forward: Boolean, reduceMotion: Boolean): EnterTransition =
+    /** Subtle fade + slide X enter transition for peer-level tabs (bottom nav). */
+    fun sharedAxisXEnter(
+        forward: Boolean,
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+    ): EnterTransition =
         if (reduceMotion) {
             fadeIn(tween(BetaMotionDuration.reducedFade))
         } else {
             val sign = if (forward) 1 else -1
             slideInHorizontally(
-                animationSpec =
-                    tween(
-                        durationMillis = BetaMotionDuration.medium,
-                        easing = BetaMotionEasing.EmphasizedEnter,
-                    ),
-                initialOffsetX = { (it * 0.10f * sign).toInt() },
-            ) +
-                fadeIn(
-                    tween(
-                        durationMillis = BetaMotionDuration.medium,
-                        easing = BetaMotionEasing.EmphasizedEnter,
-                    )
-                )
+                animationSpec = spatialSpec,
+                initialOffsetX = { (it * 0.08f * sign).toInt() },
+            ) + fadeIn(animationSpec = effectsSpec)
         }
 
-    /** Shared Axis X exit transition for peer-level screens. */
-    fun sharedAxisXExit(forward: Boolean, reduceMotion: Boolean): ExitTransition =
+    /** Subtle fade + slide X exit transition for peer-level tabs. */
+    fun sharedAxisXExit(
+        forward: Boolean,
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+    ): ExitTransition =
         if (reduceMotion) {
             fadeOut(tween(BetaMotionDuration.reducedFade))
         } else {
             val sign = if (forward) -1 else 1
             slideOutHorizontally(
-                animationSpec =
-                    tween(
-                        durationMillis = BetaMotionDuration.short,
-                        easing = BetaMotionEasing.EmphasizedExit,
-                    ),
-                targetOffsetX = { (it * 0.08f * sign).toInt() },
-            ) +
-                fadeOut(
-                    tween(
-                        durationMillis = BetaMotionDuration.short,
-                        easing = BetaMotionEasing.EmphasizedExit,
-                    )
-                )
+                animationSpec = spatialSpec,
+                targetOffsetX = { (it * 0.06f * sign).toInt() },
+            ) + fadeOut(animationSpec = effectsSpec)
         }
 
-    /** Container-like forward push enter when opening a detail/module screen. */
-    fun containerEnter(reduceMotion: Boolean): EnterTransition =
+    /** Forward push enter when opening a detail/module screen (fade + gentle slide left). */
+    fun containerEnter(
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+    ): EnterTransition =
         if (reduceMotion) {
             fadeIn(tween(BetaMotionDuration.reducedFade))
         } else {
-            scaleIn(
-                initialScale = 0.94f,
-                animationSpec =
-                    tween(
-                        durationMillis = BetaMotionDuration.medium,
-                        easing = BetaMotionEasing.EmphasizedEnter,
-                    ),
-            ) +
-                fadeIn(
-                    tween(
-                        durationMillis = BetaMotionDuration.medium,
-                        easing = BetaMotionEasing.EmphasizedEnter,
-                    )
-                )
+            slideInHorizontally(
+                animationSpec = spatialSpec,
+                initialOffsetX = { (it * 0.10f).toInt() },
+            ) + fadeIn(animationSpec = effectsSpec)
         }
 
-    /** Container-like exit when popping back from a detail/module screen. */
-    fun containerExit(reduceMotion: Boolean): ExitTransition =
+    /** Forward push exit for underlying screen (subtle parallax shift left + fade). */
+    fun containerExit(
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+    ): ExitTransition =
         if (reduceMotion) {
             fadeOut(tween(BetaMotionDuration.reducedFade))
         } else {
-            scaleOut(
-                targetScale = 0.96f,
-                animationSpec =
-                    tween(
-                        durationMillis = BetaMotionDuration.short,
-                        easing = BetaMotionEasing.EmphasizedExit,
-                    ),
-            ) +
-                fadeOut(
-                    tween(
-                        durationMillis = BetaMotionDuration.short,
-                        easing = BetaMotionEasing.EmphasizedExit,
-                    )
-                )
+            slideOutHorizontally(
+                animationSpec = spatialSpec,
+                targetOffsetX = { -(it * 0.05f).toInt() },
+            ) + fadeOut(animationSpec = effectsSpec)
+        }
+
+    /** Predictive-back friendly pop enter (returns softly from the left). */
+    fun popContainerEnter(
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.medium,
+                easing = BetaMotionEasing.EmphasizedEnter,
+            ),
+    ): EnterTransition =
+        if (reduceMotion) {
+            fadeIn(tween(BetaMotionDuration.reducedFade))
+        } else {
+            slideInHorizontally(
+                animationSpec = spatialSpec,
+                initialOffsetX = { -(it * 0.06f).toInt() },
+            ) + fadeIn(animationSpec = effectsSpec)
+        }
+
+    /** Predictive-back friendly pop exit (slides softly off to the right). */
+    fun popContainerExit(
+        reduceMotion: Boolean,
+        spatialSpec: FiniteAnimationSpec<IntOffset> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+        effectsSpec: FiniteAnimationSpec<Float> =
+            tween(
+                durationMillis = BetaMotionDuration.short,
+                easing = BetaMotionEasing.EmphasizedExit,
+            ),
+    ): ExitTransition =
+        if (reduceMotion) {
+            fadeOut(tween(BetaMotionDuration.reducedFade))
+        } else {
+            slideOutHorizontally(
+                animationSpec = spatialSpec,
+                targetOffsetX = { (it * 0.10f).toInt() },
+            ) + fadeOut(animationSpec = effectsSpec)
         }
 
     /** Expandable accordion/form panel enter. */
@@ -332,32 +428,100 @@ object BetaTransitions {
 // ===========================================================================
 
 /**
- * Scales an interactive target smoothly down to [pressedScale] (default 0.96f) using
- * GPU-only [graphicsLayer] and a tactile spring. Respects system Reduce Motion.
+ * Scales an interactive target smoothly to [pressedScale] (default `0.96f`) using
+ * `MaterialTheme.motionScheme.fastSpatialSpec()` inside GPU-only [graphicsLayer],
+ * accompanied by a gentle haptic tick on press down. Respects system Reduce Motion.
  */
-fun Modifier.betaPressScale(
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = 0.96f,
+    enabled: Boolean = true,
+    hapticOnPress: Boolean = true,
 ): Modifier = composed {
     val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by
+    LaunchedEffect(pressed, enabled, hapticOnPress) {
+        if (pressed && enabled && hapticOnPress) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    val scaleState =
         animateFloatAsState(
-            targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
-            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+            targetValue = if (pressed && enabled && !reduceMotion) pressedScale else 1f,
+            animationSpec = BetaMotionSpec.fastSpatial(reduceMotion),
             label = "betaPressScaleMod",
         )
     this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 }
 
 /**
- * Staggered list item entrance: first [BetaMotionDuration.staggerCap] (8) items
- * fade in and glide up 14dp with a 40ms stagger step. Beyond index 7, items render
- * immediately with zero delay. Under Reduce Motion, performs a quick 100ms fade only.
+ * Standalone [pressScale] overload for surfaces without an external [MutableInteractionSource].
+ * Observes pointer press/release non-consumingly in [PointerEventPass.Initial] so clicks and
+ * scrolls inside continue working uninterrupted.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+fun Modifier.pressScale(
+    pressedScale: Float = 0.96f,
+    enabled: Boolean = true,
+    hapticOnPress: Boolean = true,
+): Modifier = composed {
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val haptic = LocalHapticFeedback.current
+    var pressed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pressed, enabled, hapticOnPress) {
+        if (pressed && enabled && hapticOnPress) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    val scaleState =
+        animateFloatAsState(
+            targetValue = if (pressed && enabled && !reduceMotion) pressedScale else 1f,
+            animationSpec = BetaMotionSpec.fastSpatial(reduceMotion),
+            label = "betaPressScaleStandalone",
+        )
+    this.then(
+        if (!enabled) Modifier
+        else
+            Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val anyDown = event.changes.any { it.pressed }
+                        if (anyDown != pressed) {
+                            pressed = anyDown
+                        }
+                    }
+                }
+            }
+    ).graphicsLayer {
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
+    }
+}
+
+/**
+ * Legacy name delegating to [pressScale] (haptics handled at button click sites when disabled).
+ */
+fun Modifier.betaPressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.96f,
+): Modifier = pressScale(interactionSource = interactionSource, pressedScale = pressedScale, hapticOnPress = true)
+
+/**
+ * Staggered card entrance: first [BetaMotionDuration.staggerCap] (8) items
+ * fade in and glide up `12.dp` with a `50ms` stagger step using `MaterialTheme.motionScheme`.
+ * Beyond index 7, items render immediately with zero delay.
+ * Under Reduce Motion, performs a quick `100ms` fade only.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun Modifier.betaStaggeredItem(
     index: Int,
     key: Any = Unit,
@@ -365,6 +529,7 @@ fun Modifier.betaStaggeredItem(
     val reduceMotion = BetaThemeTokens.reduceMotion
     val shouldAnimate = index in 0 until BetaMotionDuration.staggerCap
     val progress = remember(key, index) { Animatable(if (shouldAnimate) 0f else 1f) }
+    val enterSpec = BetaMotionSpec.defaultSpatial<Float>(reduceMotion)
 
     LaunchedEffect(key, index, reduceMotion) {
         if (!shouldAnimate) {
@@ -376,23 +541,37 @@ fun Modifier.betaStaggeredItem(
         } else {
             val delayMs = (index * BetaMotionDuration.staggerStep).toLong()
             if (delayMs > 0L) delay(delayMs)
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec =
-                    tween(
-                        durationMillis = BetaMotionDuration.medium,
-                        easing = BetaMotionEasing.EmphasizedEnter,
-                    ),
-            )
+            progress.animateTo(targetValue = 1f, animationSpec = enterSpec)
         }
     }
 
-    val slidePx = with(LocalDensity.current) { 14.dp.toPx() }
+    val slidePx = with(LocalDensity.current) { 12.dp.toPx() }
     this.graphicsLayer {
         val v = progress.value
-        alpha = v
+        alpha = v.coerceIn(0f, 1f)
         translationY = if (reduceMotion) 0f else (1f - v) * slidePx
     }
+}
+
+/** Readable alias for [betaStaggeredItem]. */
+fun Modifier.staggerCard(index: Int, key: Any = Unit): Modifier = betaStaggeredItem(index, key)
+
+/**
+ * Reusable [LazyItemScope.animateItem] configured with [MaterialTheme.motionScheme] specs
+ * and safe Reduce Motion collapse.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LazyItemScope.betaAnimateItem(): Modifier {
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val fadeInSpec = BetaMotionSpec.defaultEffects<Float>(reduceMotion)
+    val placementSpec = BetaMotionSpec.defaultSpatial<IntOffset>(reduceMotion)
+    val fadeOutSpec = BetaMotionSpec.fastEffects<Float>(reduceMotion)
+    return Modifier.animateItem(
+        fadeInSpec = fadeInSpec,
+        placementSpec = placementSpec,
+        fadeOutSpec = fadeOutSpec,
+    )
 }
 
 /**
@@ -442,9 +621,11 @@ fun Modifier.betaErrorShake(
  * Smoothly animates container size changes using centralized spring tokens
  * (shortened under Reduce Motion).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun Modifier.betaSmoothContentSize(): Modifier = composed {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    this.animateContentSize(animationSpec = BetaMotionSpec.contentSizeSpec(reduceMotion))
+    val sizeSpec = BetaMotionSpec.defaultSpatial<IntSize>(reduceMotion)
+    this.animateContentSize(animationSpec = sizeSpec)
 }
 
 // ===========================================================================
@@ -463,7 +644,7 @@ fun BetaAnimatedCheckmark(
     strokeWidth: Dp = 2.4.dp,
 ) {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val progress by
+    val progressState =
         animateFloatAsState(
             targetValue = if (checked) 1f else 0f,
             animationSpec =
@@ -473,22 +654,24 @@ fun BetaAnimatedCheckmark(
                 ),
             label = "betaCheckDraw",
         )
+    val fullPath = remember { Path() }
+    val drawnPath = remember { Path() }
+    val pathMeasure = remember { PathMeasure() }
 
     Canvas(modifier = modifier.size(size)) {
+        val progress = progressState.value
         if (progress <= 0.01f) return@Canvas
         val w = this.size.width
         val h = this.size.height
-        val full = Path().apply {
-            moveTo(w * 0.18f, h * 0.52f)
-            lineTo(w * 0.42f, h * 0.76f)
-            lineTo(w * 0.84f, h * 0.26f)
-        }
-        val drawn = Path()
-        val measure = PathMeasure()
-        measure.setPath(full, false)
-        measure.getSegment(0f, measure.length * progress, drawn, true)
+        fullPath.reset()
+        fullPath.moveTo(w * 0.18f, h * 0.52f)
+        fullPath.lineTo(w * 0.42f, h * 0.76f)
+        fullPath.lineTo(w * 0.84f, h * 0.26f)
+        drawnPath.reset()
+        pathMeasure.setPath(fullPath, false)
+        pathMeasure.getSegment(0f, pathMeasure.length * progress, drawnPath, true)
         drawPath(
-            path = drawn,
+            path = drawnPath,
             color = color,
             style =
                 Stroke(
@@ -514,7 +697,7 @@ fun BetaStrikethroughText(
     maxLines: Int = 2,
 ) {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val strikeProgress by
+    val strikeProgressState =
         animateFloatAsState(
             targetValue = if (struck) 1f else 0f,
             animationSpec =
@@ -524,7 +707,7 @@ fun BetaStrikethroughText(
                 ),
             label = "betaStrike",
         )
-    val textAlpha by
+    val textAlphaState =
         animateFloatAsState(
             targetValue = if (struck) 0.62f else 1f,
             animationSpec =
@@ -543,9 +726,10 @@ fun BetaStrikethroughText(
         overflow = TextOverflow.Ellipsis,
         modifier =
             modifier
-                .graphicsLayer { alpha = textAlpha }
+                .graphicsLayer { alpha = textAlphaState.value }
                 .drawWithContent {
                     drawContent()
+                    val strikeProgress = strikeProgressState.value
                     if (strikeProgress > 0.01f) {
                         val y = size.height * 0.52f
                         drawLine(
@@ -607,7 +791,8 @@ fun BetaMiniConfettiBurst(
     }
 
     if (progress.value < 0.99f && !reduceMotion) {
-        val palette = listOf(t.accent, t.lime, t.amber, t.ink)
+        val sem = BetaThemeTokens.semantic
+        val palette = listOf(t.accent, sem.babyBlueAccent, sem.lavenderAccent, Color(0xFFFFB8D5))
         Canvas(modifier = modifier) {
             val p = progress.value
             val cx = size.width / 2f
@@ -631,7 +816,8 @@ fun BetaMiniConfettiBurst(
 }
 
 /**
- * 3-dot wave typing indicator for AI responses. Renders static dots under Reduce Motion.
+ * 3-dot wave typing indicator using [rememberInfiniteTransition] with distinct [StartOffset]s.
+ * Renders static dots under Reduce Motion.
  */
 @Composable
 fun BetaTypingDots(
@@ -640,30 +826,29 @@ fun BetaTypingDots(
     dotSize: Dp = 7.dp,
 ) {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val phaseState: State<Float> =
-        if (reduceMotion) {
-            remember { mutableFloatStateOf(0f) }
-        } else {
-            val transition = rememberInfiniteTransition(label = "betaTyping")
-            transition.animateFloat(
+    val infinite = if (reduceMotion) null else rememberInfiniteTransition(label = "betaTyping")
+    val dotWaves =
+        List(3) { i ->
+            infinite?.animateFloat(
                 initialValue = 0f,
-                targetValue = (2.0 * PI).toFloat(),
+                targetValue = 1f,
                 animationSpec =
                     infiniteRepeatable(
-                        animation = tween(durationMillis = 900, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
+                        animation = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                        initialStartOffset = StartOffset(offsetMillis = i * 140),
                     ),
-                label = "typingPhase",
-            )
+                label = "typingDot$i",
+            ) ?: remember { mutableFloatStateOf(0.5f) }
         }
 
-    val ampPx = with(LocalDensity.current) { 4.dp.toPx() }
+    val ampPx = with(LocalDensity.current) { 5.dp.toPx() }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) { i ->
+        dotWaves.forEach { waveState ->
             Box(
                 Modifier.size(dotSize)
                     .graphicsLayer {
@@ -671,9 +856,9 @@ fun BetaTypingDots(
                             translationY = 0f
                             alpha = 0.75f
                         } else {
-                            val s = sin(phaseState.value - i * 0.9f)
-                            translationY = s * ampPx
-                            alpha = 0.45f + 0.55f * ((s + 1f) / 2f)
+                            val v = waveState.value
+                            translationY = -v * ampPx
+                            alpha = 0.42f + 0.58f * v
                         }
                     }
                     .clip(CircleShape)
@@ -842,7 +1027,7 @@ fun BetaCountdownRing(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val animatedFraction by
+    val animatedFractionState =
         animateFloatAsState(
             targetValue = fraction.coerceIn(0f, 1f),
             animationSpec =
@@ -871,7 +1056,7 @@ fun BetaCountdownRing(
             drawArc(
                 color = color,
                 startAngle = -90f,
-                sweepAngle = 360f * animatedFraction,
+                sweepAngle = 360f * animatedFractionState.value,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
@@ -996,3 +1181,58 @@ fun BetaThemeRevealHost(
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Shared Element Transition Scopes (Today Hero Mascot <-> Chat Avatar)
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
+
+val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun Modifier.betaSharedMascot(key: String = "beta-mascot-shared"): Modifier = composed {
+    val sharedScope = LocalSharedTransitionScope.current
+    val visScope = LocalNavAnimatedVisibilityScope.current
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    if (sharedScope != null && visScope != null && !reduceMotion) {
+        with(sharedScope) {
+            this@composed.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = key),
+                animatedVisibilityScope = visScope,
+                boundsTransform = { _, _ ->
+                    spring(dampingRatio = 0.82f, stiffness = 360f)
+                },
+            )
+        }
+    } else {
+        this
+    }
+}
+
+/**
+ * Spring bounce-in (scale 0.9 -> 1 + fade) for newly arriving chat bubbles,
+ * reading animated progress exclusively inside [graphicsLayer].
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+fun Modifier.chatBubbleSpringEntrance(key: Any): Modifier = composed {
+    val reduceMotion = BetaThemeTokens.reduceMotion
+    val progress = remember(key) { Animatable(if (reduceMotion) 1f else 0f) }
+    val enterSpec = BetaMotionSpec.fastSpatial<Float>(reduceMotion)
+    LaunchedEffect(key, reduceMotion) {
+        if (reduceMotion) {
+            progress.snapTo(1f)
+        } else {
+            progress.animateTo(1f, enterSpec)
+        }
+    }
+    this.graphicsLayer {
+        val p = progress.value
+        val s = if (reduceMotion) 1f else (0.9f + 0.1f * p)
+        scaleX = s
+        scaleY = s
+        alpha = p.coerceIn(0f, 1f)
+    }
+}
+

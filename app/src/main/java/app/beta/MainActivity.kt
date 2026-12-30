@@ -1,6 +1,10 @@
 package app.beta
 
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.graphics.BitmapFactory
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,34 +25,46 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
+import androidx.core.animation.doOnEnd
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.*
 import androidx.navigation.compose.*
 import app.beta.ui.components.BetaCard
 import app.beta.ui.components.BetaChipGroup
+import app.beta.ui.components.BetaCollapsingHeader
 import app.beta.ui.components.BetaDialog
 import app.beta.ui.components.BetaPrimaryButton
 import app.beta.ui.components.BetaSkeletonScreen
 import app.beta.ui.components.BetaTextButton
 import app.beta.ui.components.BetaTextField
+import app.beta.ui.components.BetaTopToastOverlay
+import app.beta.ui.components.preloadBetaMascotBitmaps
+import app.beta.ui.components.rememberBetaCollapsingHeaderState
 import app.beta.ui.motion.BetaMotionDuration
 import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaThemeRevealHost
 import app.beta.ui.motion.BetaTransitions
-import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.LocalNavAnimatedVisibilityScope
+import app.beta.ui.motion.LocalSharedTransitionScope
+import app.beta.ui.motion.betaAnimateItem
 import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.motion.pressScale
 import app.beta.ui.motion.rememberBetaThemeRevealState
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaTheme
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
-import app.beta.ui.theme.BetaUiThemePrefs
+import app.beta.ui.theme.paperGrainBackground
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -83,29 +99,37 @@ class MainActivity : ComponentActivity() {
     private val desk: Desk by viewModels()
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val reduceMotion =
-                runCatching {
-                    android.provider.Settings.Global.getFloat(
-                        contentResolver,
-                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1f,
-                    ) == 0f
-                }.getOrDefault(false)
-            splashScreen.setOnExitAnimationListener { splashView ->
-                if (reduceMotion) {
-                    splashView.remove()
-                } else {
-                    splashView
-                        .animate()
-                        .alpha(0f)
-                        .scaleX(1.08f)
-                        .scaleY(1.08f)
-                        .setDuration(BetaMotionDuration.medium.toLong())
-                        .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
-                        .withEndAction { splashView.remove() }
-                        .start()
+        val reduceMotion =
+            runCatching {
+                android.provider.Settings.Global.getFloat(
+                    contentResolver,
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                ) == 0f
+            }.getOrDefault(false)
+        splash.setOnExitAnimationListener { splashProvider ->
+            if (reduceMotion) {
+                splashProvider.remove()
+            } else {
+                val iconView = runCatching { splashProvider.iconView }.getOrNull()
+                val rootView = splashProvider.view
+                AnimatorSet().apply {
+                    duration = 320L
+                    interpolator = DecelerateInterpolator(1.6f)
+                    if (iconView != null) {
+                        playTogether(
+                            ObjectAnimator.ofFloat(iconView, View.SCALE_X, 1f, 1.72f),
+                            ObjectAnimator.ofFloat(iconView, View.SCALE_Y, 1f, 1.72f),
+                            ObjectAnimator.ofFloat(iconView, View.ALPHA, 1f, 0f),
+                            ObjectAnimator.ofFloat(rootView, View.ALPHA, 1f, 0f),
+                        )
+                    } else {
+                        play(ObjectAnimator.ofFloat(rootView, View.ALPHA, 1f, 0f))
+                    }
+                    doOnEnd { splashProvider.remove() }
+                    start()
                 }
             }
         }
@@ -182,7 +206,7 @@ internal fun preloadArt(resources: android.content.res.Resources, id: Int) {
 }
 
 @Composable
-private fun Art(id: Int, alt: String?, modifier: Modifier) {
+internal fun Art(id: Int, alt: String?, modifier: Modifier) {
     val resources = LocalContext.current.resources
     var image by remember(id) { mutableStateOf(artCache.get(id)) }
     LaunchedEffect(id) {
@@ -232,21 +256,28 @@ fun Avatar(page: String, slot: Int, dp: Int, open: () -> Unit) {
 fun TopBarAvatar(page: String, slot: Int, open: () -> Unit) {
     val t = telemetry
     val (id, alt) = looks.getValue("beta_${page}_$slot")
-    val shape = RoundedCornerShape(BetaRadius.sm)
+    val shape = RoundedCornerShape(BetaRadius.button)
+    val src = remember(page, slot) { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         modifier =
             Modifier.size(BetaTouchTarget.iconButton)
+                .pressScale(src, pressedScale = 0.96f)
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(listOf(t.surfaceRaised, t.surface)),
                     shape,
                 )
-                .border(1.dp, t.border, shape)
+                .border(0.75.dp, t.border, shape)
                 .semantics {
                     role = Role.Button
                     contentDescription = "$alt • คุยกับเบต้า"
                 }
-                .clickable(onClickLabel = "คุยกับเบต้า", onClick = open),
+                .clickable(
+                    interactionSource = src,
+                    indication = null,
+                    onClickLabel = "คุยกับเบต้า",
+                    onClick = open,
+                ),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Art(id, null, Modifier.width(44.dp).aspectRatio(.9f))
@@ -270,18 +301,19 @@ fun Portrait(page: String, slot: Int, size: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Beta(d: Desk) {
     val context = LocalContext.current
-    val dynamicEnabled = BetaUiThemePrefs.isDynamicColorEnabled(context)
     val display by d.display.collectAsStateWithLifecycle()
     val settings by d.screenOptions.collectAsStateWithLifecycle()
     val prefs = settings
     val model = display
     if (prefs == null || model == null) {
-        BetaTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = dynamicEnabled) {
-            Surface(modifier = Modifier.fillMaxSize(), color = telemetry.bg, contentColor = telemetry.ink) {
+        BetaTheme(darkTheme = isSystemInDarkTheme()) {
+            Box(
+                modifier = Modifier.fillMaxSize().paperGrainBackground(telemetry.bg)
+            ) {
                 BetaSkeletonScreen(Modifier.safeDrawingPadding())
             }
         }
@@ -294,7 +326,7 @@ fun Beta(d: Desk) {
             "ระบบ" -> isSystemInDarkTheme()
             else -> true
         }
-    BetaTheme(darkTheme = dark, dynamicColor = dynamicEnabled) {
+    BetaTheme(darkTheme = dark) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "today"
@@ -365,468 +397,586 @@ fun Beta(d: Desk) {
         val t = telemetry
         val reduceMotion = BetaThemeTokens.reduceMotion
         val revealState = rememberBetaThemeRevealState()
+        val headerState = rememberBetaCollapsingHeaderState(resetKey = route)
+        val hazeState = remember { HazeState() }
         val haptic = LocalHapticFeedback.current
+        val navSpatialSpec = BetaMotionSpec.defaultSpatial<IntOffset>(reduceMotion)
+        val navEffectsEnter = BetaMotionSpec.defaultEffects<Float>(reduceMotion)
+        val navEffectsExit = BetaMotionSpec.fastEffects<Float>(reduceMotion)
+        val toastTone =
+            when {
+                undo == snap.revision -> app.beta.ui.components.BetaBannerTone.Success
+                status.contains("ไม่ได้") ||
+                    status.contains("ไม่สำเร็จ") ||
+                    status.contains("ไม่ถูกต้อง") ||
+                    status.contains("ไม่พบ") ||
+                    status.contains("ตรวจ") ||
+                    status.contains("เกินโควตา") ||
+                    status.contains("หมดอายุ") ||
+                    status.contains("ไม่มี") -> app.beta.ui.components.BetaBannerTone.Error
+                else -> app.beta.ui.components.BetaBannerTone.Info
+            }
+
         BetaThemeRevealHost(state = revealState) {
-        Surface(modifier = Modifier.fillMaxSize(), color = t.bg, contentColor = t.ink) {
-            val navLabels =
-                if (LocalDensity.current.fontScale >= 1.5f) listOf("วันนี้", "แผน", "ดูแล", "เงิน")
-                else roots.map { titles.getValue(it) }
-            Row(Modifier.safeDrawingPadding().imePadding()) {
-                if (wide && showNav)
-                    NavigationRail(
-                        windowInsets = WindowInsets(0),
-                        containerColor = t.surface,
-                        contentColor = t.ink,
-                    ) {
-                        roots.forEachIndexed { _, key ->
-                            val isSelected = active == key
-                            val iconScale by
-                                animateFloatAsState(
-                                    targetValue = if (isSelected && !reduceMotion) 1.1f else 1f,
-                                    animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
-                                    label = "railScale",
-                                )
-                            NavigationRailItem(
-                                selected = isSelected,
-                                onClick = {
-                                    haptic.performHapticFeedback(
-                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
-                                    )
-                                    go(key)
-                                },
-                                icon = {
-                                    Box(
-                                        Modifier.graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
-                                        }
-                                    ) {
-                                        NavVectorIcon(
-                                            key,
-                                            if (isSelected) t.accent else t.muted,
-                                            Modifier.size(22.dp),
-                                        )
-                                    }
-                                },
-                                label = { Text(titles.getValue(key)) },
-                            )
-                        }
-                    }
-                Column(Modifier.weight(1f)) {
-                    if (route != "today" || prefs["started"] == "1")
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+            // Edge-to-edge grain paper background extends seamlessly beneath system bars
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .paperGrainBackground(t.bg)
+            ) {
+                val navLabels =
+                    if (LocalDensity.current.fontScale >= 1.5f) listOf("วันนี้", "แผน", "ดูแล", "เงิน")
+                    else roots.map { titles.getValue(it) }
+                Row(
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.displayCutout)
+                            .imePadding()
+                ) {
+                    if (wide && showNav)
+                        NavigationRail(
+                            modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
+                            windowInsets = WindowInsets(0),
+                            containerColor = t.surface.copy(alpha = 0.86f),
+                            contentColor = t.ink,
                         ) {
-                            if (route !in roots)
-                                GlassIconButton({ nav.popBackStack() }, "กลับ") {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.ArrowBack,
-                                        null,
-                                        modifier = Modifier.size(20.dp),
+                            roots.forEachIndexed { _, key ->
+                                val isSelected = active == key
+                                val iconScaleState =
+                                    animateFloatAsState(
+                                        targetValue = if (isSelected && !reduceMotion) 1.12f else 1f,
+                                        animationSpec = BetaMotionSpec.fastSpatial(reduceMotion),
+                                        label = "railScale",
                                     )
-                                }
-                            if (route !in setOf("today", "workout", "food", "chat"))
-                                TopBarAvatar(route, slot) { go("chat") }
-                            AnimatedContent(
-                                targetState = route,
-                                modifier = Modifier.weight(1f),
-                                transitionSpec = {
-                                    if (reduceMotion) {
-                                        fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
-                                            fadeOut(tween(BetaMotionDuration.reducedFade))
-                                    } else {
-                                        (fadeIn(
-                                            tween(
-                                                BetaMotionDuration.short,
-                                                easing = BetaMotionEasing.EmphasizedEnter,
-                                            )
-                                        ) +
-                                            slideInVertically(
-                                                tween(
-                                                    BetaMotionDuration.medium,
-                                                    easing = BetaMotionEasing.EmphasizedEnter,
-                                                )
-                                            ) { it / 5 }) togetherWith
-                                            fadeOut(
-                                                tween(
-                                                    BetaMotionDuration.short,
-                                                    easing = BetaMotionEasing.EmphasizedExit,
-                                                )
-                                            )
-                                    }
-                                },
-                                label = "topBarTitle",
-                            ) { targetRoute ->
-                                Column {
-                                    Text(
-                                        titles.getValue(targetRoute),
-                                        color = t.ink,
-                                        style = MaterialTheme.typography.headlineSmall,
-                                    )
-                                    if (targetRoute == "today")
-                                        Text(
-                                            thaiDate(now.toLocalDate()),
-                                            color = t.muted,
-                                            style = MaterialTheme.typography.labelMedium,
+                                NavigationRailItem(
+                                    selected = isSelected,
+                                    onClick = {
+                                        haptic.performHapticFeedback(
+                                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
                                         )
-                                }
-                            }
-                            if (route != "profile")
-                                GlassIconButton({ go("profile") }, "โปรไฟล์") {
-                                    Icon(
-                                        Icons.Outlined.Settings,
-                                        null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                        }
-                    if (busy)
-                        LinearProgressIndicator(
-                            Modifier.fillMaxWidth().height(2.dp),
-                            color = t.accent,
-                            trackColor = t.surfaceRaised,
-                        )
-                    TelemetryStatusBanner(
-                        status = status,
-                        canUndo = undo == snap.revision,
-                        page = route,
-                        slot = slot,
-                        revision = snap.revision,
-                        onUndo = { d.revert(snap.revision) },
-                        onDismiss = { d.status.value = "" },
-                        closeIcon = Icons.Outlined.Close,
-                    )
-                    val currentModel = rememberUpdatedState(model)
-                    val currentPrefs = rememberUpdatedState(prefs)
-                    val currentTime = rememberUpdatedState(now)
-                    val currentSlot = rememberUpdatedState(slot)
-                    val navigate = rememberUpdatedState(go)
-                    NavHost(
-                        nav,
-                        "today",
-                        Modifier.weight(1f),
-                        enterTransition = {
-                            val from = initialState.destination.route
-                            val to = targetState.destination.route
-                            if (from in roots && to in roots) {
-                                BetaTransitions.sharedAxisXEnter(
-                                    forward = roots.indexOf(to) >= roots.indexOf(from),
-                                    reduceMotion = reduceMotion,
-                                )
-                            } else {
-                                BetaTransitions.containerEnter(reduceMotion)
-                            }
-                        },
-                        exitTransition = {
-                            val from = initialState.destination.route
-                            val to = targetState.destination.route
-                            if (from in roots && to in roots) {
-                                BetaTransitions.sharedAxisXExit(
-                                    forward = roots.indexOf(to) >= roots.indexOf(from),
-                                    reduceMotion = reduceMotion,
-                                )
-                            } else {
-                                BetaTransitions.containerExit(reduceMotion)
-                            }
-                        },
-                        popEnterTransition = {
-                            val from = initialState.destination.route
-                            val to = targetState.destination.route
-                            if (from in roots && to in roots) {
-                                BetaTransitions.sharedAxisXEnter(
-                                    forward = roots.indexOf(to) >= roots.indexOf(from),
-                                    reduceMotion = reduceMotion,
-                                )
-                            } else {
-                                BetaTransitions.containerEnter(reduceMotion)
-                            }
-                        },
-                        popExitTransition = {
-                            val from = initialState.destination.route
-                            val to = targetState.destination.route
-                            if (from in roots && to in roots) {
-                                BetaTransitions.sharedAxisXExit(
-                                    forward = roots.indexOf(to) >= roots.indexOf(from),
-                                    reduceMotion = reduceMotion,
-                                )
-                            } else {
-                                BetaTransitions.containerExit(reduceMotion)
-                            }
-                        },
-                    ) {
-                        titles.keys.forEach { page ->
-                            composable(page) {
-                                val model = currentModel.value
-                                val prefs = currentPrefs.value
-                                val now = currentTime.value
-                                val pageSlot =
-                                    if (page in setOf("today", "chat", "workout", "food"))
-                                        currentSlot.value
-                                    else 0
-                                val go: Go = remember { { target -> navigate.value(target) } }
-                                val list = rememberLazyListState()
-                                if (BuildConfig.BUILD_TYPE == "benchmark")
-                                    FrameRun.Scenario(page, list, d, go)
-                                val b = model.snapshot.book
-                                val planDate =
-                                    if (page == "plan")
-                                        d.planDate.collectAsStateWithLifecycle().value
-                                    else null
-                                val moneyPrefs =
-                                    if (page == "finance")
-                                        d.moneyOptions.collectAsStateWithLifecycle().value
-                                    else emptyMap()
-                                val filter =
-                                    remember(moneyPrefs, now.toLocalDate()) {
-                                        MoneyFilter(
-                                            now.toLocalDate(),
-                                            moneyPrefs["period"] ?: "เดือนนี้",
-                                            moneyPrefs["filter"] ?: "ทุกหมวด",
-                                            moneyPrefs["from"].orEmpty(),
-                                            moneyPrefs["until"].orEmpty(),
-                                            moneyPrefs["search"].orEmpty(),
-                                        )
-                                    }
-                                var balance by
-                                    remember(model, filter) { mutableStateOf<Balance?>(null) }
-                                if (page == "finance")
-                                    LaunchedEffect(model, filter) {
-                                        balance =
-                                            withContext(Dispatchers.Default) {
-                                                filter.select(model.money)
+                                        go(key)
+                                    },
+                                    icon = {
+                                        Box(
+                                            Modifier.graphicsLayer {
+                                                val s = iconScaleState.value
+                                                scaleX = s
+                                                scaleY = s
                                             }
-                                    }
-                                var refreshing by remember { mutableStateOf(false) }
-                                val refreshScope = rememberCoroutineScope()
-                                val pullState =
-                                    androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-                                @OptIn(ExperimentalMaterial3Api::class)
-                                androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                                    isRefreshing = refreshing,
-                                    onRefresh = {
-                                        if (!refreshing) {
-                                            haptic.performHapticFeedback(
-                                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                        ) {
+                                            NavVectorIcon(
+                                                key,
+                                                if (isSelected) t.accent else t.muted,
+                                                Modifier.size(22.dp),
                                             )
-                                            refreshing = true
-                                            d.refresh()
-                                            refreshScope.launch {
-                                                delay(BetaMotionDuration.long.toLong())
-                                                refreshing = false
-                                            }
                                         }
                                     },
-                                    state = pullState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    indicator = {
-                                        androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
-                                            state = pullState,
-                                            isRefreshing = refreshing,
-                                            modifier = Modifier.align(Alignment.TopCenter),
-                                            containerColor = t.surfaceRaised,
-                                            color = t.accent,
-                                        )
-                                    },
-                                ) {
-                                    var previewLook by
-                                        remember { mutableStateOf<Pair<String, Int>?>(null) }
-                                    val slotLabels =
-                                        remember { listOf("เช้า", "ทำงาน", "เย็น", "พัก", "กลางคืน") }
-                                    LazyColumn(
-                                        Modifier.align(Alignment.TopCenter)
-                                            .then(
-                                                if (wide) Modifier.widthIn(max = 760.dp)
-                                                else Modifier
-                                            )
-                                            .fillMaxSize(),
-                                        list,
-                                        contentPadding =
-                                            if (page == "plan")
-                                                PaddingValues(12.dp, 8.dp, 12.dp, 28.dp)
-                                            else PaddingValues(16.dp, 8.dp, 16.dp, 28.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        when (page) {
-                                            "today" -> today(d, b, prefs, now, pageSlot, go, model)
-                                            "plan" -> planner(d, b, now, planDate, model)
-                                            "finance" ->
-                                                finance(d, b, now, moneyPrefs, model, filter, balance)
-                                            "care" -> care(d, b, prefs, now, go)
-                                            "backup" -> item("backup") { BackupScreen(d, b, go) }
-                                            "profile" -> item("settings") { Profile(d, prefs, go) }
-                                            "chat" -> {
-                                                item("chat") {
-                                                    Chat(
-                                                        d,
-                                                        b,
-                                                        prefs,
-                                                        now,
-                                                        nav.previousBackStackEntry?.destination?.route
-                                                            ?: "today",
-                                                        pageSlot,
-                                                        model,
+                                    label = { Text(titles.getValue(key)) },
+                                )
+                            }
+                        }
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .fillMaxHeight()
+                                .nestedScroll(headerState.nestedScrollConnection)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (route != "today" || prefs["started"] == "1") {
+                                BetaCollapsingHeader(
+                                    state = headerState,
+                                    leading = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                                        ) {
+                                            if (route !in roots)
+                                                GlassIconButton({ nav.popBackStack() }, "กลับ") {
+                                                    Icon(
+                                                        Icons.AutoMirrored.Outlined.ArrowBack,
+                                                        null,
+                                                        modifier = Modifier.size(20.dp),
                                                     )
                                                 }
-                                                chatAgenda(model, now, d, go)
-                                            }
-                                            "closet" -> {
-                                                item("closet-header") {
-                                                    BetaCard(
-                                                        modifier =
-                                                            Modifier.betaStaggeredItem(
-                                                                0,
-                                                                "closet-header",
+                                            if (route !in setOf("today", "workout", "food", "chat"))
+                                                TopBarAvatar(route, slot) { go("chat") }
+                                        }
+                                    },
+                                    title = { collapseFractionProvider ->
+                                        AnimatedContent(
+                                            targetState = route,
+                                            transitionSpec = {
+                                                if (reduceMotion) {
+                                                    fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
+                                                        fadeOut(tween(BetaMotionDuration.reducedFade))
+                                                } else {
+                                                    (fadeIn(
+                                                        tween(
+                                                            BetaMotionDuration.short,
+                                                            easing = BetaMotionEasing.EmphasizedEnter,
+                                                        )
+                                                    ) +
+                                                        slideInVertically(
+                                                            tween(
+                                                                BetaMotionDuration.medium,
+                                                                easing = BetaMotionEasing.EmphasizedEnter,
                                                             )
-                                                    ) {
-                                                        LiveBadge(
-                                                            label = "WARDROBE • ทุกลุคของเบต้า",
-                                                            active = true,
+                                                        ) { it / 5 }) togetherWith
+                                                        fadeOut(
+                                                            tween(
+                                                                BetaMotionDuration.short,
+                                                                easing = BetaMotionEasing.EmphasizedExit,
+                                                            )
                                                         )
-                                                        Title("ตู้เสื้อผ้าของเบต้า")
-                                                        Text(
-                                                            "ลุคจะเปลี่ยนตามหน้าจอและช่วงเวลาในวัน • แตะที่รูปเพื่อดูภาพขยาย",
-                                                            color = t.muted,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                        )
-                                                    }
                                                 }
-                                                itemsIndexed(
-                                                    titles.keys.toList(),
-                                                    key = { _, it -> it },
-                                                ) { idx, key ->
-                                                    val screenTitle = titles.getValue(key)
-                                                    BetaCard(
+                                            },
+                                            label = "topBarTitle",
+                                        ) { targetRoute ->
+                                            Column {
+                                                Text(
+                                                    titles.getValue(targetRoute),
+                                                    color = t.ink,
+                                                    style = MaterialTheme.typography.headlineSmall,
+                                                )
+                                                if (targetRoute == "today")
+                                                    Text(
+                                                        thaiDate(now.toLocalDate()),
+                                                        color = t.muted,
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         modifier =
-                                                            Modifier.betaStaggeredItem(
-                                                                idx + 1,
-                                                                "closet-$key",
-                                                            ),
-                                                        padding = PaddingValues(BetaSpacing.md),
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement =
-                                                                Arrangement.SpaceBetween,
-                                                            verticalAlignment =
-                                                                Alignment.CenterVertically,
-                                                        ) {
-                                                            Text(
-                                                                text = screenTitle,
-                                                                color = t.ink,
-                                                                style =
-                                                                    MaterialTheme.typography.titleMedium,
-                                                            )
-                                                            Tag("5 ช่วงเวลา")
+                                                            Modifier.graphicsLayer {
+                                                                alpha = (1f - collapseFractionProvider() * 1.4f)
+                                                                    .coerceIn(0f, 1f)
+                                                            },
+                                                    )
+                                            }
+                                        }
+                                    },
+                                    trailing = {
+                                        if (route != "profile")
+                                            GlassIconButton({ go("profile") }, "โปรไฟล์") {
+                                                Icon(
+                                                    Icons.Outlined.Settings,
+                                                    null,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                    },
+                                )
+                            } else {
+                                Spacer(Modifier.statusBarsPadding())
+                            }
+                            if (busy)
+                                LinearProgressIndicator(
+                                    Modifier.fillMaxWidth().height(2.dp),
+                                    color = t.accent,
+                                    trackColor = t.surfaceRaised,
+                                )
+                            val currentModel = rememberUpdatedState(model)
+                            val currentPrefs = rememberUpdatedState(prefs)
+                            val currentTime = rememberUpdatedState(now)
+                            val currentSlot = rememberUpdatedState(slot)
+                            val navigate = rememberUpdatedState(go)
+                            val savedJustNow = rememberUpdatedState(undo == snap.revision && status.isNotBlank())
+                            LaunchedEffect(context.resources) {
+                                withContext(Dispatchers.IO) { preloadBetaMascotBitmaps(context.resources) }
+                            }
+                            val navBarInsetDp =
+                                with(LocalDensity.current) {
+                                    WindowInsets.navigationBars.getBottom(this).toDp()
+                                }
+                            val bottomContentClearance =
+                                if (showNav && !wide) 108.dp + navBarInsetDp
+                                else 28.dp + navBarInsetDp
+                            @OptIn(ExperimentalSharedTransitionApi::class)
+                            SharedTransitionLayout(modifier = Modifier.weight(1f)) {
+                                NavHost(
+                                    nav,
+                                    "today",
+                                    Modifier.fillMaxSize().haze(hazeState),
+                                    enterTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        if (from in roots && to in roots) {
+                                            BetaTransitions.sharedAxisXEnter(
+                                                forward = roots.indexOf(to) >= roots.indexOf(from),
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsEnter,
+                                            )
+                                        } else {
+                                            BetaTransitions.containerEnter(
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsEnter,
+                                            )
+                                        }
+                                    },
+                                    exitTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        if (from in roots && to in roots) {
+                                            BetaTransitions.sharedAxisXExit(
+                                                forward = roots.indexOf(to) >= roots.indexOf(from),
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsExit,
+                                            )
+                                        } else {
+                                            BetaTransitions.containerExit(
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsExit,
+                                            )
+                                        }
+                                    },
+                                    popEnterTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        if (from in roots && to in roots) {
+                                            BetaTransitions.sharedAxisXEnter(
+                                                forward = roots.indexOf(to) >= roots.indexOf(from),
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsEnter,
+                                            )
+                                        } else {
+                                            BetaTransitions.popContainerEnter(
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsEnter,
+                                            )
+                                        }
+                                    },
+                                    popExitTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        if (from in roots && to in roots) {
+                                            BetaTransitions.sharedAxisXExit(
+                                                forward = roots.indexOf(to) >= roots.indexOf(from),
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsExit,
+                                            )
+                                        } else {
+                                            BetaTransitions.popContainerExit(
+                                                reduceMotion = reduceMotion,
+                                                spatialSpec = navSpatialSpec,
+                                                effectsSpec = navEffectsExit,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    titles.keys.forEach { page ->
+                                        composable(page) {
+                                            CompositionLocalProvider(
+                                                LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                                                LocalNavAnimatedVisibilityScope provides this@composable,
+                                            ) {
+                                            val model = currentModel.value
+                                            val prefs = currentPrefs.value
+                                            val now = currentTime.value
+                                            val pageSlot =
+                                                if (page in setOf("today", "chat", "workout", "food"))
+                                                    currentSlot.value
+                                                else 0
+                                            val go: Go = remember { { target -> navigate.value(target) } }
+                                            val list = rememberLazyListState()
+                                            if (BuildConfig.BUILD_TYPE == "benchmark")
+                                                FrameRun.Scenario(page, list, d, go)
+                                            val b = model.snapshot.book
+                                            val planDate =
+                                                if (page == "plan")
+                                                    d.planDate.collectAsStateWithLifecycle().value
+                                                else null
+                                            val moneyPrefs =
+                                                if (page == "finance")
+                                                    d.moneyOptions.collectAsStateWithLifecycle().value
+                                                else emptyMap()
+                                            val filter =
+                                                remember(moneyPrefs, now.toLocalDate()) {
+                                                    MoneyFilter(
+                                                        now.toLocalDate(),
+                                                        moneyPrefs["period"] ?: "เดือนนี้",
+                                                        moneyPrefs["filter"] ?: "ทุกหมวด",
+                                                        moneyPrefs["from"].orEmpty(),
+                                                        moneyPrefs["until"].orEmpty(),
+                                                        moneyPrefs["search"].orEmpty(),
+                                                    )
+                                                }
+                                            var balance by
+                                                remember(model, filter) { mutableStateOf<Balance?>(null) }
+                                            if (page == "finance")
+                                                LaunchedEffect(model, filter) {
+                                                    balance =
+                                                        withContext(Dispatchers.Default) {
+                                                            filter.select(model.money)
                                                         }
-                                                        Row(
-                                                            modifier =
-                                                                Modifier.fillMaxWidth()
-                                                                    .horizontalScroll(
-                                                                        rememberScrollState()
-                                                                    ),
-                                                            horizontalArrangement =
-                                                                Arrangement.spacedBy(
-                                                                    BetaSpacing.sm
-                                                                ),
-                                                        ) {
-                                                            repeat(5) { slotIdx ->
-                                                                val slotLabel = slotLabels[slotIdx]
-                                                                val tileSrc =
-                                                                    remember(key, slotIdx) {
-                                                                        androidx.compose.foundation.interaction.MutableInteractionSource()
-                                                                    }
-                                                                val tileShape =
-                                                                    RoundedCornerShape(
-                                                                        BetaRadius.md
+                                                }
+                                            var refreshing by remember { mutableStateOf(false) }
+                                            val refreshScope = rememberCoroutineScope()
+                                            val pullState =
+                                                androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+                                            @OptIn(ExperimentalMaterial3Api::class)
+                                            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                                                isRefreshing = refreshing,
+                                                onRefresh = {
+                                                    if (!refreshing) {
+                                                        haptic.performHapticFeedback(
+                                                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                                        )
+                                                        refreshing = true
+                                                        d.refresh()
+                                                        refreshScope.launch {
+                                                            delay(BetaMotionDuration.long.toLong())
+                                                            refreshing = false
+                                                        }
+                                                    }
+                                                },
+                                                state = pullState,
+                                                modifier = Modifier.fillMaxSize(),
+                                                indicator = {
+                                                    androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                                                        state = pullState,
+                                                        isRefreshing = refreshing,
+                                                        modifier = Modifier.align(Alignment.TopCenter),
+                                                        containerColor = t.surfaceRaised,
+                                                        color = t.accent,
+                                                    )
+                                                },
+                                            ) {
+                                                var previewLook by
+                                                    remember { mutableStateOf<Pair<String, Int>?>(null) }
+                                                val slotLabels =
+                                                    remember { listOf("เช้า", "ทำงาน", "เย็น", "พัก", "กลางคืน") }
+                                                LazyColumn(
+                                                    Modifier.align(Alignment.TopCenter)
+                                                        .then(
+                                                            if (wide) Modifier.widthIn(max = 760.dp)
+                                                            else Modifier
+                                                        )
+                                                        .fillMaxSize(),
+                                                    list,
+                                                    contentPadding =
+                                                        if (page == "plan")
+                                                            PaddingValues(12.dp, 8.dp, 12.dp, bottomContentClearance)
+                                                        else PaddingValues(16.dp, 8.dp, 16.dp, bottomContentClearance),
+                                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                                ) {
+                                                    when (page) {
+                                                        "today" ->
+                                                            today(
+                                                                d = d,
+                                                                b = b,
+                                                                prefs = prefs,
+                                                                now = now,
+                                                                slot = pageSlot,
+                                                                go = go,
+                                                                model = model,
+                                                                listState = list,
+                                                                savedRecently = savedJustNow.value,
+                                                            )
+                                                        "plan" -> planner(d, b, now, planDate, model)
+                                                        "finance" ->
+                                                            finance(d, b, now, moneyPrefs, model, filter, balance)
+                                                        "care" -> care(d, b, prefs, now, go)
+                                                        "backup" -> item("backup") { BackupScreen(d, b, go) }
+                                                        "profile" -> item("settings") { Profile(d, prefs, go) }
+                                                        "chat" -> {
+                                                            item("chat") {
+                                                                Chat(
+                                                                    d,
+                                                                    b,
+                                                                    prefs,
+                                                                    now,
+                                                                    nav.previousBackStackEntry?.destination?.route
+                                                                        ?: "today",
+                                                                    pageSlot,
+                                                                    model,
+                                                                )
+                                                            }
+                                                            chatAgenda(model, now, d, go)
+                                                        }
+                                                    "closet" -> {
+                                                        item("closet-header") {
+                                                            BetaCard(
+                                                                modifier =
+                                                                    Modifier.betaStaggeredItem(
+                                                                        0,
+                                                                        "closet-header",
                                                                     )
-                                                                Column(
+                                                            ) {
+                                                                LiveBadge(
+                                                                    label = "WARDROBE • ทุกลุคของเบต้า",
+                                                                    active = true,
+                                                                )
+                                                                Title("ตู้เสื้อผ้าของเบต้า")
+                                                                Text(
+                                                                    "ลุคจะเปลี่ยนตามหน้าจอและช่วงเวลาในวัน • แตะที่รูปเพื่อดูภาพขยาย",
+                                                                    color = t.muted,
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                )
+                                                            }
+                                                        }
+                                                        itemsIndexed(
+                                                            titles.keys.toList(),
+                                                            key = { _, it -> it },
+                                                        ) { idx, key ->
+                                                            val screenTitle = titles.getValue(key)
+                                                            BetaCard(
+                                                                modifier =
+                                                                    betaAnimateItem()
+                                                                        .betaStaggeredItem(
+                                                                            idx + 1,
+                                                                            "closet-$key",
+                                                                        ),
+                                                                padding = PaddingValues(BetaSpacing.md),
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement =
+                                                                        Arrangement.SpaceBetween,
+                                                                    verticalAlignment =
+                                                                        Alignment.CenterVertically,
+                                                                ) {
+                                                                    Text(
+                                                                        text = screenTitle,
+                                                                        color = t.ink,
+                                                                        style =
+                                                                            MaterialTheme.typography.titleMedium,
+                                                                    )
+                                                                    Tag("5 ช่วงเวลา")
+                                                                }
+                                                                Row(
                                                                     modifier =
-                                                                        Modifier.betaPressScale(
-                                                                                tileSrc,
-                                                                                0.95f,
-                                                                            )
-                                                                            .clip(tileShape)
-                                                                            .background(
-                                                                                t.surfaceRaised,
-                                                                                tileShape,
-                                                                            )
-                                                                            .border(
-                                                                                1.dp,
-                                                                                t.borderSubtle,
-                                                                                tileShape,
-                                                                            )
-                                                                            .clickable(
-                                                                                interactionSource =
-                                                                                    tileSrc,
-                                                                                indication = null,
-                                                                            ) {
-                                                                                haptic.performHapticFeedback(
-                                                                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
-                                                                                )
-                                                                                previewLook =
-                                                                                    key to slotIdx
-                                                                            }
-                                                                            .semantics {
-                                                                                contentDescription =
-                                                                                    "$screenTitle ลุค$slotLabel"
-                                                                            }
-                                                                            .padding(
-                                                                                BetaSpacing.xs
+                                                                        Modifier.fillMaxWidth()
+                                                                            .horizontalScroll(
+                                                                                rememberScrollState()
                                                                             ),
-                                                                    horizontalAlignment =
-                                                                        Alignment.CenterHorizontally,
-                                                                    verticalArrangement =
+                                                                    horizontalArrangement =
                                                                         Arrangement.spacedBy(
-                                                                            BetaSpacing.xxs
+                                                                            BetaSpacing.sm
                                                                         ),
                                                                 ) {
-                                                                    Portrait(key, slotIdx, 96)
-                                                                    Text(
-                                                                        text = slotLabel,
-                                                                        color = t.muted,
-                                                                        style =
-                                                                            MaterialTheme.typography.labelSmall,
-                                                                    )
+                                                                    repeat(5) { slotIdx ->
+                                                                        val slotLabel = slotLabels[slotIdx]
+                                                                        val tileSrc =
+                                                                            remember(key, slotIdx) {
+                                                                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                                                                            }
+                                                                        val tileShape =
+                                                                            RoundedCornerShape(
+                                                                                BetaRadius.lg
+                                                                            )
+                                                                        Column(
+                                                                            modifier =
+                                                                                Modifier.pressScale(
+                                                                                        tileSrc,
+                                                                                        0.96f,
+                                                                                    )
+                                                                                    .clip(tileShape)
+                                                                                    .background(
+                                                                                        t.surfaceRaised,
+                                                                                        tileShape,
+                                                                                    )
+                                                                                    .border(
+                                                                                        0.75.dp,
+                                                                                        t.borderSubtle,
+                                                                                        tileShape,
+                                                                                    )
+                                                                                    .clickable(
+                                                                                        interactionSource =
+                                                                                            tileSrc,
+                                                                                        indication = null,
+                                                                                    ) {
+                                                                                        previewLook =
+                                                                                            key to slotIdx
+                                                                                    }
+                                                                                    .semantics {
+                                                                                        contentDescription =
+                                                                                            "$screenTitle ลุค$slotLabel"
+                                                                                    }
+                                                                                    .padding(
+                                                                                        BetaSpacing.xs
+                                                                                    ),
+                                                                            horizontalAlignment =
+                                                                                Alignment.CenterHorizontally,
+                                                                            verticalArrangement =
+                                                                                Arrangement.spacedBy(
+                                                                                    BetaSpacing.xxs
+                                                                                ),
+                                                                        ) {
+                                                                            Portrait(key, slotIdx, 96)
+                                                                            Text(
+                                                                                text = slotLabel,
+                                                                                color = t.muted,
+                                                                                style =
+                                                                                    MaterialTheme.typography.labelSmall,
+                                                                            )
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
                                                     }
+                                                    else -> module(page, d, b, prefs, now, go, pageSlot)
                                                 }
                                             }
-                                            else -> module(page, d, b, prefs, now, go, pageSlot)
+                                            if (page == "closet") {
+                                                previewLook?.let { (lookKey, lookSlot) ->
+                                                    val lookTitle = titles[lookKey] ?: lookKey
+                                                    val slotLabel = slotLabels.getOrElse(lookSlot) { "" }
+                                                    BetaDialog(
+                                                        onDismissRequest = { previewLook = null },
+                                                        title = "$lookTitle • ลุค$slotLabel",
+                                                        confirmLabel = "ปิด",
+                                                        onConfirm = { previewLook = null },
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Portrait(lookKey, lookSlot, 220)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
-                                    if (page == "closet") {
-                                        previewLook?.let { (lookKey, lookSlot) ->
-                                            val lookTitle = titles[lookKey] ?: lookKey
-                                            val slotLabel = slotLabels.getOrElse(lookSlot) { "" }
-                                            BetaDialog(
-                                                onDismissRequest = { previewLook = null },
-                                                title = "$lookTitle • ลุค$slotLabel",
-                                                confirmLabel = "ปิด",
-                                                onConfirm = { previewLook = null },
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Portrait(lookKey, lookSlot, 220)
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }
+                            }
+                        }
+
+                        // Floating frosted-glass bottom navigation overlaid on scrolling Haze source
+                        if (showNav && !wide) {
+                            TelemetryBottomBar(
+                                roots = roots,
+                                active = active,
+                                labels = navLabels,
+                                onSelect = go,
+                                hazeState = hazeState,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
                         }
                     }
-                    if (showNav && !wide)
-                        TelemetryBottomBar(roots, active, navLabels, go)
                 }
+
+                // Custom top slide-down app toast overlay (no Toast.makeText, zero layout jump)
+                BetaTopToastOverlay(
+                    message = status,
+                    canUndo = undo == snap.revision,
+                    page = route,
+                    slot = slot,
+                    revision = snap.revision,
+                    onUndo = { d.revert(snap.revision) },
+                    onDismiss = { d.status.value = "" },
+                    tone = toastTone,
+                    closeIcon = Icons.Outlined.Close,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
-        }
         }
         val p by d.pending.collectAsStateWithLifecycle()
         p?.let { change ->

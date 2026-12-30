@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -18,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
@@ -33,7 +36,7 @@ import app.beta.ui.motion.BetaMotionDuration
 import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaTransitions
-import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.pressScale
 import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
@@ -358,7 +361,7 @@ fun MoveCard(
             move.cue.isNotBlank() ||
             move.mistakes.isNotBlank() ||
             move.progression.isNotBlank()
-    val arrowRot by
+    val arrowRotState =
         animateFloatAsState(
             targetValue = if (expanded) 180f else 0f,
             animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -448,7 +451,7 @@ fun MoveCard(
                     imageVector = Icons.Outlined.KeyboardArrowDown,
                     contentDescription = if (expanded) "ย่อรายละเอียดท่าฝึก" else "ขยายรายละเอียดท่าฝึก",
                     tint = t.muted,
-                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRot },
+                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRotState.value },
                 )
             }
         }
@@ -486,28 +489,32 @@ fun MoveCard(
                 val done = checks.text(id) == "true"
                 val setLabel = if (setIds.size == 1) "ทำแล้ว" else "เซต ${idx + 1}"
                 val pillSrc = remember(id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                val bg by
+                val bgState =
                     animateColorAsState(
                         targetValue = if (done) t.lime else t.surfaceRaised,
                         animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                         label = "setBg",
                     )
-                val fg by
+                val fgState =
                     animateColorAsState(
                         targetValue = if (done) t.onLime else t.ink,
                         animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                         label = "setFg",
                     )
+                val setLabelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                 Row(
                     modifier =
                         Modifier.heightIn(min = BetaTouchTarget.min)
-                            .betaPressScale(pillSrc)
-                            .clip(RoundedCornerShape(BetaRadius.sm))
-                            .background(bg)
+                            .pressScale(pillSrc, 0.96f)
+                            .clip(app.beta.ui.theme.BetaShapeTokens.chip)
+                            .drawBehind {
+                                val r = size.height / 2f
+                                drawRoundRect(color = bgState.value, cornerRadius = CornerRadius(r, r))
+                            }
                             .border(
                                 1.dp,
                                 if (done) t.lime else t.border,
-                                RoundedCornerShape(BetaRadius.sm),
+                                app.beta.ui.theme.BetaShapeTokens.chip,
                             )
                             .clickable(
                                 interactionSource = pillSrc,
@@ -521,14 +528,14 @@ fun MoveCard(
                         BetaAnimatedCheckmark(
                             checked = true,
                             size = 16.dp,
-                            color = fg,
+                            color = if (done) t.onLime else t.ink,
                             strokeWidth = 2.2.dp,
                         )
                     }
-                    Text(
-                        setLabel,
-                        color = fg,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    BasicText(
+                        text = setLabel,
+                        style = setLabelStyle,
+                        color = { fgState.value },
                     )
                 }
             }
@@ -891,7 +898,7 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
     val reduceMotion = BetaThemeTokens.reduceMotion
     val haptic = LocalHapticFeedback.current
     var open by rememberSaveable { mutableStateOf(false) }
-    val arrowRot by
+    val arrowRotState =
         animateFloatAsState(
             targetValue = if (open) 180f else 0f,
             animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -916,7 +923,7 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
             labels.forEach { (id, name) ->
                 val on = flags.text(id) == "true"
                 val src = remember(id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                val bg by
+                val bgState =
                     animateColorAsState(
                         targetValue = if (on) t.limeSoft else t.surfaceRaised,
                         animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -925,13 +932,16 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                 Row(
                     modifier =
                         Modifier.heightIn(min = BetaTouchTarget.min)
-                            .betaPressScale(src)
-                            .clip(RoundedCornerShape(BetaRadius.sm))
-                            .background(bg)
+                            .pressScale(src, 0.96f)
+                            .clip(app.beta.ui.theme.BetaShapeTokens.chip)
+                            .drawBehind {
+                                val r = size.height / 2f
+                                drawRoundRect(color = bgState.value, cornerRadius = CornerRadius(r, r))
+                            }
                             .border(
                                 1.dp,
                                 if (on) t.lime.copy(alpha = 0.65f) else t.border,
-                                RoundedCornerShape(BetaRadius.sm),
+                                app.beta.ui.theme.BetaShapeTokens.chip,
                             )
                             .clickable(interactionSource = src, indication = null) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -986,7 +996,7 @@ fun MealSets(n: Obj, save: (Obj) -> Unit) {
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (open) "ย่อชุดอาหาร" else "ขยายชุดอาหาร",
                 tint = t.muted,
-                modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRot },
+                modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = arrowRotState.value },
             )
         }
         AnimatedVisibility(

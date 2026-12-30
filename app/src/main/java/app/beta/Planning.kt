@@ -12,16 +12,21 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
@@ -31,8 +36,12 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
 import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaCategoryDonutChart
 import app.beta.ui.components.BetaChip
+import app.beta.ui.components.BetaDieCutSticker
 import app.beta.ui.components.BetaEmptyState
+import app.beta.ui.components.BetaOdometerMoneyText
+import app.beta.ui.components.BetaSegmentedControl
 import app.beta.ui.components.BetaSkeletonCard
 import app.beta.ui.motion.BetaAnimatedCheckmark
 import app.beta.ui.motion.BetaBreathingAura
@@ -43,14 +52,16 @@ import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaStrikethroughText
 import app.beta.ui.motion.BetaTransitions
-import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaAnimateItem
 import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.motion.pressScale
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
 import java.time.*
+import kotlin.math.abs
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
@@ -76,8 +87,18 @@ fun LazyListScope.planner(
         item("clear") {
             Box(Modifier.betaStaggeredItem(1, "plan-empty-$visible")) {
                 BetaEmptyState(
-                    title = "ไม่มีนัดในวันนี้",
-                    subtitle = "แตะปุ่ม “＋  เพิ่มงานหรือนัด” ด้านบนเพื่อวางแผนได้เลยค่ะ",
+                    title = "ยังไม่มีนัดในวันนี้",
+                    subtitle = "มาจดแผนหรือนัดสำคัญไว้ให้เบต้าช่วยเตือนกันค่ะ",
+                    actionLabel = "＋  เพิ่มงานหรือนัด",
+                    onAction = { d.addMeeting.value = true },
+                    unclippedIllustration = true,
+                    illustration = {
+                        BetaDieCutSticker(
+                            resId = chibiIds.getValue("beta_plan_0"),
+                            contentDescription = "เบต้าสติกเกอร์หน้าวางแผน",
+                            size = 104.dp,
+                        )
+                    },
                 )
             }
         }
@@ -88,6 +109,7 @@ fun LazyListScope.planner(
         val sem = BetaThemeTokens.semantic
         val reduceMotion = BetaThemeTokens.reduceMotion
         val haptic = LocalHapticFeedback.current
+        val scope = rememberCoroutineScope()
         var changing by rememberSaveable { mutableStateOf(false) }
         var confettiTrigger by remember { mutableIntStateOf(0) }
         val isDone = e.text("done") == "true"
@@ -112,27 +134,12 @@ fun LazyListScope.planner(
             }
         }
 
-        val dismissState =
-            rememberSwipeToDismissBoxState(
-                confirmValueChange = { target ->
-                    when (target) {
-                        SwipeToDismissBoxValue.StartToEnd -> {
-                            proposeDone()
-                            false
-                        }
-                        SwipeToDismissBoxValue.EndToStart -> {
-                            proposeDelete()
-                            false
-                        }
-                        SwipeToDismissBoxValue.Settled -> false
-                    }
-                }
-            )
+        val dismissState = rememberSwipeToDismissBoxState()
 
         Box(
             modifier =
-                Modifier.fillMaxWidth()
-                    .animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+                betaAnimateItem()
+                    .fillMaxWidth()
                     .betaStaggeredItem(1 + idx, "plan-ev-" + e.text("id"))
         ) {
             Column(
@@ -143,9 +150,17 @@ fun LazyListScope.planner(
 
                 SwipeToDismissBox(
                     state = dismissState,
+                    onDismiss = { target ->
+                        when (target) {
+                            SwipeToDismissBoxValue.StartToEnd -> proposeDone()
+                            SwipeToDismissBoxValue.EndToStart -> proposeDelete()
+                            SwipeToDismissBoxValue.Settled -> Unit
+                        }
+                        scope.launch { dismissState.reset() }
+                    },
                     backgroundContent = {
                         val direction = dismissState.dismissDirection
-                        val swipeColor by
+                        val swipeColorState =
                             animateColorAsState(
                                 targetValue =
                                     when (direction) {
@@ -157,14 +172,6 @@ fun LazyListScope.planner(
                                     BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                                 label = "swipeBg",
                             )
-                        val iconScale by
-                            animateFloatAsState(
-                                targetValue =
-                                    if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) 0.82f
-                                    else 1.18f,
-                                animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
-                                label = "swipeIconScale",
-                            )
                         val align =
                             if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart
                             else Alignment.CenterEnd
@@ -173,7 +180,13 @@ fun LazyListScope.planner(
                             modifier =
                                 Modifier.fillMaxSize()
                                     .clip(shape)
-                                    .background(swipeColor, shape)
+                                    .drawBehind {
+                                        val r = BetaRadius.md.toPx()
+                                        drawRoundRect(
+                                            color = swipeColorState.value,
+                                            cornerRadius = CornerRadius(r, r),
+                                        )
+                                    }
                                     .padding(horizontal = BetaSpacing.lg),
                             contentAlignment = align,
                         ) {
@@ -192,8 +205,10 @@ fun LazyListScope.planner(
                                         else sem.error,
                                     modifier =
                                         Modifier.size(24.dp).graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
+                                            val dragPx = runCatching { abs(dismissState.requireOffset()) }.getOrDefault(0f)
+                                            val s = (0.72f + (dragPx / 180f).coerceIn(0f, 0.55f))
+                                            scaleX = s
+                                            scaleY = s
                                         },
                                 )
                             }
@@ -202,6 +217,7 @@ fun LazyListScope.planner(
                 ) {
                     val cardSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     BetaCard(
+                        containerColor = sem.lavenderContainer,
                         accentBorder =
                             when {
                                 isCollision -> sem.warning.copy(alpha = 0.7f)
@@ -222,7 +238,7 @@ fun LazyListScope.planner(
                             Box(
                                 modifier =
                                     Modifier.size(BetaTouchTarget.min)
-                                        .betaPressScale(cardSrc, 0.92f)
+                                        .pressScale(cardSrc, 0.96f)
                                         .clip(CircleShape)
                                         .clickable(
                                             interactionSource = cardSrc,
@@ -362,7 +378,7 @@ fun LazyListScope.planner(
         val isOn = enabled && !expired
         BetaCard(
             modifier =
-                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+                betaAnimateItem()
                     .betaStaggeredItem(idx, "alarm-card-" + alarm.text("id")),
             accentBorder = if (isOn) t.accent.copy(alpha = 0.45f) else null,
             padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
@@ -479,16 +495,37 @@ private fun Schedule(d: Desk, model: ReadModel, now: LocalDateTime, date: String
             Link("7 วัน  ›") { d.setting("viewDate", selected.plusWeeks(1).toString()) }
         }
 
-        // Slide + fade when switching weeks
-        AnimatedContent(
-            targetState = weekStart,
-            transitionSpec = {
-                val forward = targetState >= initialState
-                BetaTransitions.sharedAxisXEnter(forward, reduceMotion) togetherWith
-                    BetaTransitions.sharedAxisXExit(forward, reduceMotion)
-            },
-            label = "weekSlide",
-        ) { currentWeekStart ->
+        // Swipeable HorizontalPager week strip (center page = current week's Monday)
+        val anchorWeekStart = remember {
+            now.toLocalDate().minusDays(now.toLocalDate().dayOfWeek.value - 1L)
+        }
+        val centerPage = 520
+        val targetPage =
+            (centerPage + java.time.temporal.ChronoUnit.WEEKS.between(anchorWeekStart, weekStart).toInt())
+                .coerceIn(0, centerPage * 2)
+        val pagerState = rememberPagerState(initialPage = targetPage, pageCount = { centerPage * 2 + 1 })
+        val scope = rememberCoroutineScope()
+
+        LaunchedEffect(targetPage) {
+            if (pagerState.currentPage != targetPage) {
+                pagerState.animateScrollToPage(targetPage)
+            }
+        }
+        LaunchedEffect(pagerState.settledPage) {
+            val deltaWeeks = pagerState.settledPage - centerPage
+            val settledWeekStart = anchorWeekStart.plusWeeks(deltaWeeks.toLong())
+            if (settledWeekStart != weekStart) {
+                val dayOffset = selected.dayOfWeek.value - 1L
+                d.setting("viewDate", settledWeekStart.plusDays(dayOffset).toString())
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth(),
+            key = { page -> page },
+        ) { page ->
+            val currentWeekStart = anchorWeekStart.plusWeeks((page - centerPage).toLong())
             if (columns == 7) {
                 val selectedDayIndex =
                     Duration.between(
@@ -498,35 +535,40 @@ private fun Schedule(d: Desk, model: ReadModel, now: LocalDateTime, date: String
                         .toDays()
                         .toInt()
                         .coerceIn(0, 6)
+                val selectedInThisWeek = selected in currentWeekStart..currentWeekStart.plusDays(6)
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val cellWidth = maxWidth / 7
-                    val indicatorOffset by
+                    val indicatorOffset =
                         animateDpAsState(
                             targetValue = cellWidth * selectedDayIndex,
                             animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
                             label = "dayCircleSlide",
                         )
-                    // Gliding date selection pill
-                    Box(
-                        modifier =
-                            Modifier.offset(x = indicatorOffset)
-                                .width(cellWidth)
-                                .height(64.dp)
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(BetaRadius.md))
-                                .background(t.accent)
-                    )
+                    // Gliding date selection pill (shown when selected date belongs to this week)
+                    if (selectedInThisWeek) {
+                        Box(
+                            modifier =
+                                Modifier.offset { IntOffset(indicatorOffset.value.roundToPx(), 0) }
+                                    .width(cellWidth)
+                                    .height(64.dp)
+                                    .padding(horizontal = 2.dp)
+                                    .clip(RoundedCornerShape(BetaRadius.md))
+                                    .background(t.accent)
+                        )
+                    }
                     Row(Modifier.fillMaxWidth()) {
                         (0..6).forEach { i ->
                             val day = currentWeekStart.plusDays(i.toLong())
                             val pick = day == selected
-                            val textColor by
+                            val textColorState =
                                 animateColorAsState(
                                     targetValue = if (pick) t.onAccent else t.ink,
                                     animationSpec =
                                         BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
                                     label = "dayTextColor",
                                 )
+                            val dayLabelStyle = MaterialTheme.typography.labelSmall
+                            val dayNumStyle = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
                             Column(
                                 Modifier.weight(1f)
                                     .height(64.dp)
@@ -543,15 +585,15 @@ private fun Schedule(d: Desk, model: ReadModel, now: LocalDateTime, date: String
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                Text(
-                                    listOf("จ", "อ", "พ", "พฤ", "ศ", "ส", "อา")[i],
-                                    color = if (pick) textColor else t.muted,
-                                    style = MaterialTheme.typography.labelSmall,
+                                BasicText(
+                                    text = listOf("จ", "อ", "พ", "พฤ", "ศ", "ส", "อา")[i],
+                                    style = dayLabelStyle,
+                                    color = { if (pick) textColorState.value else t.muted },
                                 )
-                                Text(
-                                    day.dayOfMonth.toString(),
-                                    color = textColor,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                BasicText(
+                                    text = day.dayOfMonth.toString(),
+                                    style = dayNumStyle,
+                                    color = { textColorState.value },
                                 )
                                 Spacer(
                                     Modifier.padding(top = 3.dp)
@@ -573,7 +615,7 @@ private fun Schedule(d: Desk, model: ReadModel, now: LocalDateTime, date: String
                         line.forEach { i ->
                             val day = currentWeekStart.plusDays(i.toLong())
                             val pick = day == selected
-                            val bg by
+                            val bgState =
                                 animateColorAsState(
                                     targetValue = if (pick) t.accent else Color.Transparent,
                                     animationSpec =
@@ -589,7 +631,13 @@ private fun Schedule(d: Desk, model: ReadModel, now: LocalDateTime, date: String
                                         this.selected = pick
                                     }
                                     .clip(RoundedCornerShape(BetaRadius.md))
-                                    .background(bg, RoundedCornerShape(BetaRadius.md))
+                                    .drawBehind {
+                                        val r = BetaRadius.md.toPx()
+                                        drawRoundRect(
+                                            color = bgState.value,
+                                            cornerRadius = CornerRadius(r, r),
+                                        )
+                                    }
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         d.setting("viewDate", day.toString())
@@ -661,7 +709,7 @@ private fun EventForm(d: Desk, now: LocalDateTime, e: Obj?, date: String) {
     var category by rememberSaveable { mutableStateOf(e?.text("category") ?: "นัด") }
     var showAdvanced by rememberSaveable(e) { mutableStateOf(e != null) }
 
-    val arrowRotation by
+    val arrowRotationState =
         animateFloatAsState(
             targetValue = if (showAdvanced) 180f else 0f,
             animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -701,7 +749,7 @@ private fun EventForm(d: Desk, now: LocalDateTime, e: Obj?, date: String) {
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (showAdvanced) "ย่อรายละเอียด" else "ขยายรายละเอียด",
                 tint = t.muted,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRotation },
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRotationState.value },
             )
         }
 
@@ -875,7 +923,7 @@ private fun AlarmPanel(d: Desk, now: LocalDateTime) {
                     Modifier.fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF0A0C12), Color(0xFF141824), Color(0xFF0A0C12))
+                                listOf(Color(0xFF140E1C), Color(0xFF1E1626), Color(0xFF140E1C))
                             )
                         )
                         .safeDrawingPadding()
@@ -894,7 +942,7 @@ private fun AlarmPanel(d: Desk, now: LocalDateTime) {
                     }
                     Text(
                         thaiDate(now.toLocalDate()),
-                        color = Color(0xFFB4BED2),
+                        color = Color(0xFFD4BDD0),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     val size =
@@ -907,7 +955,7 @@ private fun AlarmPanel(d: Desk, now: LocalDateTime) {
                         fontSize = size,
                         lineHeight = size * 1.4f,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFE1CE),
+                        color = Color(0xFFF6E9F0),
                     )
                     Action("ปิดข้างเตียง") { bedside = false }
                 }
@@ -915,6 +963,7 @@ private fun AlarmPanel(d: Desk, now: LocalDateTime) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 fun LazyListScope.finance(
     d: Desk,
     b: Obj,
@@ -946,11 +995,14 @@ fun LazyListScope.finance(
             // Summary Hero Card
             BetaCard(
                 modifier = Modifier.betaStaggeredItem(0, "fin-summary").betaSmoothContentSize(),
+                containerColor = sem.lavenderContainer,
                 accentBorder = if (balance != null && net < 0) sem.error.copy(alpha = 0.45f) else null,
             ) {
-                Choices(listOf("วันนี้", "เดือนนี้", "ทั้งหมด", "เลือกช่วง"), period) {
-                    d.setting("period", it)
-                }
+                BetaSegmentedControl(
+                    labels = listOf("วันนี้", "เดือนนี้", "ทั้งหมด", "เลือกช่วง"),
+                    selected = period,
+                    onSelect = { d.setting("period", it) },
+                )
                 AnimatedVisibility(
                     visible = period == "เลือกช่วง",
                     enter = BetaTransitions.panelEnter(reduceMotion),
@@ -980,45 +1032,16 @@ fun LazyListScope.finance(
                 if (balance == null) {
                     BetaSkeletonCard(lines = 2)
                 } else {
-                    AnimatedContent(
-                        targetState = net,
-                        transitionSpec = {
-                            if (reduceMotion) {
-                                fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
-                                    fadeOut(tween(BetaMotionDuration.reducedFade))
-                            } else {
-                                (fadeIn(
-                                    tween(
-                                        BetaMotionDuration.short,
-                                        easing = BetaMotionEasing.EmphasizedEnter,
-                                    )
-                                ) +
-                                    slideInVertically(
-                                        tween(
-                                            BetaMotionDuration.medium,
-                                            easing = BetaMotionEasing.EmphasizedEnter,
-                                        )
-                                    ) { it / 4 }) togetherWith
-                                    fadeOut(tween(BetaMotionDuration.short))
-                            }
-                        },
-                        label = "balance",
-                    ) { n ->
-                        Text(
-                            text = (if (n > 0) "+" else "") + money(n) + " ฿",
-                            color =
-                                when {
-                                    n > 0 -> sem.success
-                                    n < 0 -> sem.error
-                                    else -> t.ink
-                                },
-                            style =
-                                MaterialTheme.typography.displaySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                        )
-                    }
+                    BetaOdometerMoneyText(
+                        amountSatang = net,
+                        color =
+                            when {
+                                net > 0L -> sem.success
+                                net < 0L -> sem.error
+                                else -> t.ink
+                            },
+                        style = MaterialTheme.typography.displaySmall,
+                    )
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
@@ -1043,23 +1066,42 @@ fun LazyListScope.finance(
                 }
 
                 Action(if (show) "ปิดฟอร์ม" else "＋  บันทึกรายการ") { show = !show }
+                val initialFormKey = remember { prefs["financeForm"] }
+                var recentFinanceSaved by remember { mutableStateOf(false) }
+                LaunchedEffect(prefs["financeForm"]) {
+                    if (prefs["financeForm"] != initialFormKey && !prefs["financeForm"].isNullOrBlank()) {
+                        recentFinanceSaved = true
+                        delay(1400L)
+                        recentFinanceSaved = false
+                    }
+                }
                 AnimatedVisibility(
                     visible = show,
                     enter = BetaTransitions.panelEnter(reduceMotion),
                     exit = BetaTransitions.panelExit(reduceMotion),
                 ) {
-                    key(prefs["financeForm"]) { MoneyForm(d, null, now) }
+                    key(prefs["financeForm"]) {
+                        MoneyForm(d, null, now, recentSaveSuccess = recentFinanceSaved)
+                    }
                 }
+            }
+
+            // Category Donut Chart (progressive drawArc sweep on screen entrance)
+            if (balance != null && filtered.isNotEmpty()) {
+                BetaCategoryDonutChart(
+                    rows = filtered,
+                    modifier = Modifier.betaStaggeredItem(1, "fin-donut"),
+                )
             }
 
             // Search & Filter Card
             BetaCard(
-                modifier = Modifier.betaStaggeredItem(1, "fin-filter").betaSmoothContentSize(),
+                modifier = Modifier.betaStaggeredItem(2, "fin-filter").betaSmoothContentSize(),
                 padding = PaddingValues(BetaSpacing.md),
             ) {
                 Entry("ค้นหารายการ", query) { query = it }
                 Choices(listOf("ทุกหมวด") + model.categories, category) { d.setting("filter", it) }
-                Tag("พบ ${filtered.size} รายการ")
+                Tag("พบ ${filtered.size} รายการ • ปัดซ้ายลบ • ปัดขวาแก้ไข")
             }
         }
     }
@@ -1085,94 +1127,182 @@ fun LazyListScope.finance(
                                 d.setting("search", "")
                             }
                         } else null,
+                    illustration = {
+                        BetaDieCutSticker(
+                            resId = chibiIds.getValue("beta_finance_0"),
+                            contentDescription = "เบต้าสติกเกอร์หน้าการเงิน",
+                            size = 100.dp,
+                        )
+                    },
                 )
             }
         }
     }
 
-    itemsIndexed(filtered, key = { _, it -> it.text("id") }) { idx, row ->
+    itemsIndexed(filtered, key = { idx, it -> "tx-" + it.text("id").ifBlank { idx.toString() } }) { idx, row ->
         val t = telemetry
         val sem = BetaThemeTokens.semantic
         val reduceMotion = BetaThemeTokens.reduceMotion
+        val haptic = LocalHapticFeedback.current
+        val scope = rememberCoroutineScope()
         var detail by rememberSaveable { mutableStateOf(false) }
+        var editing by rememberSaveable { mutableStateOf(false) }
         val isExpense = row.text("type") == "expense"
 
-        BetaCard(
-            modifier =
-                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
-                    .betaStaggeredItem(2 + idx, "fin-row-" + row.text("id"))
-                    .betaSmoothContentSize(),
-            padding = PaddingValues(BetaSpacing.md),
-            onClick = { detail = !detail },
-            onClickLabel = "ดูรายละเอียดรายการ ${row.text("category")}",
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        row.text("date") + " • " + row.text("time"),
-                        color = t.muted,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    )
-                    Text(
-                        row.text("category") +
-                            row.text("note").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(),
-                        color = t.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                Text(
-                    (if (isExpense) "−" else "+") + money(row.number("amount")),
-                    color = if (isExpense) sem.accentText else sem.success,
-                    style =
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum",
-                        ),
+        fun proposeDeleteRow() {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            d.proposeEdit { book ->
+                Proposal(
+                    "ลบ " + money(row.number("amount")) + " บาท",
+                    book.withRows("financeEntries", book.rows("financeEntries") - row),
                 )
             }
+        }
 
-            AnimatedVisibility(
-                visible = detail,
-                enter = BetaTransitions.panelEnter(reduceMotion),
-                exit = BetaTransitions.panelExit(reduceMotion),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
-                    HorizontalDivider(color = t.borderSubtle)
-                    val meta =
-                        listOf("sender", "recipient", "reference")
-                            .map { row.text(it) }
-                            .filter { it.isNotBlank() }
-                            .joinToString(" • ")
-                    if (meta.isNotBlank()) {
-                        Text(meta, color = t.muted, style = MaterialTheme.typography.bodySmall)
+        val dismissState = rememberSwipeToDismissBoxState()
+
+        Box(
+            modifier =
+                betaAnimateItem()
+                    .fillMaxWidth()
+                    .betaStaggeredItem(2 + idx, "fin-row-" + row.text("id"))
+        ) {
+            SwipeToDismissBox(
+                state = dismissState,
+                onDismiss = { target ->
+                    when (target) {
+                        SwipeToDismissBoxValue.EndToStart -> proposeDeleteRow()
+                        SwipeToDismissBoxValue.StartToEnd -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            detail = true
+                            editing = true
+                        }
+                        SwipeToDismissBoxValue.Settled -> Unit
                     }
-                    var editing by rememberSaveable { mutableStateOf(false) }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    scope.launch { dismissState.reset() }
+                },
+                backgroundContent = {
+                    val direction = dismissState.dismissDirection
+                    val swipeColorState =
+                        animateColorAsState(
+                            targetValue =
+                                when (direction) {
+                                    SwipeToDismissBoxValue.StartToEnd -> sem.successContainer
+                                    SwipeToDismissBoxValue.EndToStart -> sem.errorContainer
+                                    else -> Color.Transparent
+                                },
+                            animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                            label = "finSwipeBg",
+                        )
+                    val align =
+                        if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart
+                        else Alignment.CenterEnd
+                    val shape = RoundedCornerShape(BetaRadius.md)
+                    Box(
+                        modifier =
+                            Modifier.fillMaxSize()
+                                .clip(shape)
+                                .drawBehind {
+                                    val r = BetaRadius.md.toPx()
+                                    drawRoundRect(
+                                        color = swipeColorState.value,
+                                        cornerRadius = CornerRadius(r, r),
+                                    )
+                                }
+                                .padding(horizontal = BetaSpacing.lg),
+                        contentAlignment = align,
                     ) {
-                        Link(if (editing) "ปิดการแก้ไข" else "แก้ไขรายการ") { editing = !editing }
-                        Link("ลบรายการ") {
-                            d.proposeEdit { book ->
-                                Proposal(
-                                    "ลบ " + money(row.number("amount")) + " บาท",
-                                    book.withRows("financeEntries", book.rows("financeEntries") - row),
-                                )
-                            }
+                        if (direction != SwipeToDismissBoxValue.Settled) {
+                            Icon(
+                                imageVector =
+                                    if (direction == SwipeToDismissBoxValue.StartToEnd) Icons.Outlined.Edit
+                                    else Icons.Outlined.Delete,
+                                contentDescription =
+                                    if (direction == SwipeToDismissBoxValue.StartToEnd) "แก้ไขรายการ"
+                                    else "ลบรายการ",
+                                tint =
+                                    if (direction == SwipeToDismissBoxValue.StartToEnd) sem.success
+                                    else sem.error,
+                                modifier =
+                                    Modifier.size(24.dp).graphicsLayer {
+                                        val dragPx = runCatching { abs(dismissState.requireOffset()) }.getOrDefault(0f)
+                                        val s = (0.72f + (dragPx / 180f).coerceIn(0f, 0.55f))
+                                        scaleX = s
+                                        scaleY = s
+                                    },
+                            )
                         }
                     }
+                },
+            ) {
+                BetaCard(
+                    modifier = Modifier.betaSmoothContentSize(),
+                    containerColor = sem.lavenderContainer,
+                    padding = PaddingValues(BetaSpacing.md),
+                    onClick = { detail = !detail },
+                    onClickLabel = "ดูรายละเอียดรายการ ${row.text("category")}",
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                row.text("date") + " • " + row.text("time"),
+                                color = t.muted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                            Text(
+                                row.text("category") +
+                                    row.text("note").takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty(),
+                                color = t.ink,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        Text(
+                            (if (isExpense) "−" else "+") + money(row.number("amount")),
+                            color = if (isExpense) sem.accentText else sem.success,
+                            style =
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                        )
+                    }
+
                     AnimatedVisibility(
-                        visible = editing,
+                        visible = detail,
                         enter = BetaTransitions.panelEnter(reduceMotion),
                         exit = BetaTransitions.panelExit(reduceMotion),
                     ) {
-                        key(row) { MoneyForm(d, row, now) }
+                        Column(verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs)) {
+                            HorizontalDivider(color = t.borderSubtle)
+                            val meta =
+                                listOf("sender", "recipient", "reference")
+                                    .map { row.text(it) }
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" • ")
+                            if (meta.isNotBlank()) {
+                                Text(meta, color = t.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Link(if (editing) "ปิดการแก้ไข" else "แก้ไขรายการ") { editing = !editing }
+                                Link("ลบรายการ") { proposeDeleteRow() }
+                            }
+                            AnimatedVisibility(
+                                visible = editing,
+                                enter = BetaTransitions.panelEnter(reduceMotion),
+                                exit = BetaTransitions.panelExit(reduceMotion),
+                            ) {
+                                key(row) { MoneyForm(d, row, now) }
+                            }
+                        }
                     }
                 }
             }

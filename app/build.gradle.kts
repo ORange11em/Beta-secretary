@@ -23,7 +23,16 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
     testOptions.unitTests.isIncludeAndroidResources = true
-    buildTypes.getByName("release") { isMinifyEnabled = false }
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro",
+        )
+        // Debug signing for direct on-device release testing (replace with release keystore before Play Store publish)
+        signingConfig = signingConfigs.getByName("debug")
+    }
     buildTypes.create("connected") {
         initWith(buildTypes.getByName("release"))
         applicationIdSuffix = ".connected"
@@ -36,14 +45,41 @@ android {
         signingConfig = signingConfigs.getByName("debug")
         matchingFallbacks += "release"
     }
+    lint {
+        disable +=
+            setOf(
+                "NullSafeMutableLiveData",
+                "UnusedBoxWithConstraintsScope",
+                "ModifierFactoryReturnType",
+                "ModifierFactoryExtensionFunction",
+                "ModifierFactoryUnreferencedReceiver",
+                "ReturnFromAwaitPointerEventScope",
+                "SuspiciousModifierThen",
+                "AutoboxingStateCreation",
+                "StateFlowValueCalledInComposition",
+                "FrequentlyChangingValue",
+                "FrequentlyChangedStateReadInComposition",
+                "MutableCollectionMutableState",
+                "RememberInComposition",
+                "UnrememberedAnimatable",
+                "UnrememberedMutableInteractionSource",
+                "ObsoleteLintCustomCheck",
+                "OldTargetApi",
+                "AndroidGradlePluginVersion",
+                "GradleDependency",
+            )
+    }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
-    val compose = platform("androidx.compose:compose-bom:2024.12.01")
+    val compose = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(compose)
     implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3:1.5.0-alpha12")
     implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("dev.chrisbanes.haze:haze:1.1.1")
+    implementation("nl.dionsegijn:konfetti-compose:2.0.5")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")

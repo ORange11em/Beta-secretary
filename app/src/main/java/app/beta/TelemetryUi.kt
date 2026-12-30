@@ -41,15 +41,27 @@ import app.beta.ui.components.BetaSnackbarBanner
 import app.beta.ui.motion.BetaMotionDuration
 import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
+import app.beta.ui.motion.pressScale
 import app.beta.ui.theme.BetaDarkFallbackPalette
 import app.beta.ui.theme.BetaLightFallbackPalette
 import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaShapeTokens
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
+import app.beta.ui.theme.CatEarPillShape
+import app.beta.ui.theme.premiumCard
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.unit.IntOffset
 
 @Immutable
 data class TelemetryPalette(
@@ -85,12 +97,14 @@ val telemetry: TelemetryPalette
 fun TelemetryCard(
     modifier: Modifier = Modifier,
     accentBorder: Color? = null,
+    containerColor: Color? = null,
     padding: PaddingValues = PaddingValues(BetaSpacing.md),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BetaCard(
         modifier = modifier,
         accentBorder = accentBorder,
+        containerColor = containerColor,
         padding = padding,
         content = content,
     )
@@ -182,7 +196,9 @@ fun TelemetryStat(
 ) {
     val t = telemetry
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val compact = LocalDensity.current.fontScale >= 1.5f
+    val compact =
+        LocalDensity.current.fontScale >= 1.5f ||
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 380
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             label,
@@ -295,30 +311,33 @@ fun BetaHeroCard(
     onAction: (() -> Unit)? = null,
     onPortraitClick: () -> Unit,
     accentColor: Color = telemetry.accent,
+    modifier: Modifier = Modifier,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val t = telemetry
-    val shape = RoundedCornerShape(BetaRadius.lg)
+    val shape = BetaShapeTokens.card
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val cardBg =
         if (t.dark)
             Brush.linearGradient(
-                colors = listOf(t.surfaceRaised, t.surface, t.bg),
+                colors = listOf(t.surfaceRaised, t.surface),
                 start = Offset(0f, 0f),
                 end = Offset(900f, 600f),
             )
         else
             Brush.linearGradient(
-                colors = listOf(t.surface, t.surfaceRaised.copy(alpha = 0.7f)),
+                colors = listOf(t.surface, t.surfaceRaised.copy(alpha = 0.65f)),
                 start = Offset(0f, 0f),
                 end = Offset(900f, 600f),
             )
     Column(
         modifier =
-            Modifier.fillMaxWidth()
-                .clip(shape)
-                .background(cardBg, shape)
-                .border(1.dp, t.border, shape)
+            modifier.fillMaxWidth()
+                .premiumCard(
+                    shape = shape,
+                    elevationLevel = BetaThemeTokens.elevation.level2,
+                    containerBrush = cardBg,
+                )
     ) {
         Box(modifier = Modifier.fillMaxWidth().heightIn(min = if (largeFont) 148.dp else 180.dp)) {
             Canvas(Modifier.matchParentSize()) {
@@ -338,7 +357,7 @@ fun BetaHeroCard(
                     color = t.border.copy(alpha = 0.45f),
                     start = Offset(16.dp.toPx(), size.height - 1.dp.toPx()),
                     end = Offset(size.width - 16.dp.toPx(), size.height - 1.dp.toPx()),
-                    strokeWidth = 1.dp.toPx(),
+                    strokeWidth = 0.75.dp.toPx(),
                 )
             }
 
@@ -395,15 +414,21 @@ fun BetaHeroCard(
                 }
                 if (actionLabel != null && onAction != null) {
                     Spacer(Modifier.height(BetaSpacing.xxs))
-                    val pillShape = RoundedCornerShape(BetaRadius.sm)
+                    val pillShape = BetaShapeTokens.chip
+                    val ctaSource = remember { MutableInteractionSource() }
                     Row(
                         modifier =
                             Modifier.heightIn(min = BetaTouchTarget.min)
+                                .pressScale(ctaSource, pressedScale = 0.96f)
                                 .clip(pillShape)
-                                .background(t.glass)
-                                .border(1.dp, t.border, pillShape)
-                                .clickable(onClick = onAction)
-                                .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
+                                .background(t.glass, pillShape)
+                                .border(0.75.dp, t.border, pillShape)
+                                .clickable(
+                                    interactionSource = ctaSource,
+                                    indication = null,
+                                    onClick = onAction,
+                                )
+                                .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -425,7 +450,7 @@ fun BetaHeroCard(
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .background(if (t.dark) t.bg.copy(alpha = 0.65f) else t.surfaceRaised.copy(alpha = 0.55f))
+                        .background(if (t.dark) t.bg.copy(alpha = 0.55f) else t.surfaceRaised.copy(alpha = 0.45f))
                         .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                 content = footer,
@@ -677,106 +702,175 @@ fun WorkoutCircuitTrack(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TelemetryBottomBar(
     roots: List<String>,
     active: String,
     labels: List<String>,
     onSelect: (String) -> Unit,
+    hazeState: HazeState? = null,
+    modifier: Modifier = Modifier,
 ) {
     if (roots.isEmpty()) return
     val t = telemetry
+    val sem = BetaThemeTokens.semantic
+    val elev = BetaThemeTokens.elevation.level3
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = LocalDensity.current
     val activeIdx = roots.indexOf(active).coerceAtLeast(0)
-    val liftPx = with(LocalDensity.current) { 3.dp.toPx() }
+    val liftPx = with(density) { 2.5.dp.toPx() }
+    val capsuleShape = BetaShapeTokens.floatingBar
+    val pillShape = BetaShapeTokens.chip
 
-    Column(
-        modifier = Modifier.fillMaxWidth().background(t.surface)
+    val blurModifier =
+        if (hazeState != null) {
+            Modifier.hazeChild(
+                state = hazeState,
+                style =
+                    HazeStyle(
+                        backgroundColor = t.surface,
+                        tint = HazeTint(t.surface.copy(alpha = if (t.dark) 0.64f else 0.72f)),
+                        blurRadius = 22.dp,
+                        noiseFactor = 0.03f,
+                    ),
+            )
+        } else {
+            Modifier.background(t.surface.copy(alpha = if (t.dark) 0.88f else 0.92f), capsuleShape)
+        }
+
+    val borderBrush =
+        if (t.dark) {
+            Brush.verticalGradient(
+                listOf(
+                    sem.peachGlow.copy(alpha = 0.28f),
+                    t.border.copy(alpha = 0.55f),
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    t.border.copy(alpha = 0.75f),
+                )
+            )
+        }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        HorizontalDivider(color = t.border, thickness = 1.dp)
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = BetaSpacing.xs)
+            modifier =
+                Modifier.fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .dropShadow(capsuleShape) {
+                        radius = if (t.dark) (elev.blurRadius * 1.1f).toPx() else elev.blurRadius.toPx()
+                        spread = if (t.dark) 0.5.dp.toPx() else 0f
+                        offset = if (t.dark) Offset.Zero else Offset(0f, elev.offsetY.toPx())
+                        color = if (t.dark) sem.peachGlow else sem.shadowTint
+                        alpha = if (t.dark) elev.darkGlowAlpha else elev.lightAlpha
+                    }
+                    .clip(capsuleShape)
+                    .then(blurModifier)
+                    .innerShadow(capsuleShape) {
+                        radius = 2.dp.toPx()
+                        offset = Offset(0f, 1.dp.toPx())
+                        color = sem.innerHighlight
+                        alpha = if (t.dark) 0.14f else 0.80f
+                    }
+                    .border(0.75.dp, borderBrush, capsuleShape)
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             val slotWidth = maxWidth / roots.size
-            val indicatorWidth = 28.dp
-            val targetOffset = slotWidth * activeIdx + (slotWidth - indicatorWidth) / 2f
-            val indicatorOffset by
-                animateDpAsState(
-                    targetValue = targetOffset,
-                    animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
-                    label = "navIndicatorSlide",
+            val slotWidthPx = with(density) { slotWidth.toPx() }
+            val indicatorOffsetPx =
+                animateFloatAsState(
+                    targetValue = slotWidthPx * activeIdx,
+                    animationSpec = BetaMotionSpec.defaultSpatial(reduceMotion),
+                    label = "floatingNavPillX",
                 )
 
-            // Gliding top indicator pill
+            val catEarPillShape = remember { CatEarPillShape(earHeight = 6.dp, earWidth = 11.dp) }
+            // Gliding cat-ear frosted pill indicator behind the active tab
             Box(
                 modifier =
-                    Modifier.offset(x = indicatorOffset)
-                        .padding(top = 4.dp)
-                        .width(indicatorWidth)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(BetaRadius.pill))
-                        .background(t.accent)
+                    Modifier.offset {
+                            IntOffset(indicatorOffsetPx.value.roundToInt(), (-3).dp.roundToPx())
+                        }
+                        .width(slotWidth)
+                        .height(60.dp)
+                        .clip(catEarPillShape)
+                        .background(t.accentSoft, catEarPillShape)
+                        .border(1.dp, t.accent.copy(alpha = 0.48f), catEarPillShape)
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 roots.forEachIndexed { idx, key ->
                     val isSelected = active == key
-                    val source = remember { MutableInteractionSource() }
-                    val tint by
+                    val source = remember(key) { MutableInteractionSource() }
+                    val tintState =
                         animateColorAsState(
                             targetValue = if (isSelected) t.accent else t.muted,
-                            animationSpec =
-                                BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
+                            animationSpec = BetaMotionSpec.fastEffects(reduceMotion),
                             label = "navTint",
                         )
-                    val iconScale by
-                        animateFloatAsState(
-                            targetValue = if (isSelected && !reduceMotion) 1.1f else 1f,
-                            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
-                            label = "navIconScale",
-                        )
-                    val iconLift by
+                    // Expressive icon bounce when selected
+                    val bounceScale = remember(key) { Animatable(if (isSelected) 1.05f else 1f) }
+                    val bounceSpec = BetaMotionSpec.fastSpatial<Float>(reduceMotion)
+                    val settleSpec = BetaMotionSpec.defaultSpatial<Float>(reduceMotion)
+                    LaunchedEffect(isSelected, reduceMotion) {
+                        if (reduceMotion) {
+                            bounceScale.snapTo(1f)
+                        } else if (isSelected) {
+                            bounceScale.animateTo(1.20f, bounceSpec)
+                            bounceScale.animateTo(1.06f, settleSpec)
+                        } else {
+                            bounceScale.animateTo(1f, settleSpec)
+                        }
+                    }
+                    val iconLiftState =
                         animateFloatAsState(
                             targetValue = if (isSelected && !reduceMotion) -liftPx else 0f,
-                            animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
+                            animationSpec = BetaMotionSpec.fastSpatial(reduceMotion),
                             label = "navIconLift",
                         )
                     Column(
                         modifier =
                             Modifier.weight(1f)
                                 .heightIn(min = BetaTouchTarget.min)
-                                .clip(RoundedCornerShape(BetaRadius.sm))
+                                .pressScale(source, pressedScale = 0.96f)
+                                .clip(pillShape)
                                 .clickable(
                                     interactionSource = source,
                                     indication = null,
-                                    onClick = {
-                                        haptic.performHapticFeedback(
-                                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
-                                        )
-                                        onSelect(key)
-                                    },
+                                    onClick = { onSelect(key) },
                                 )
                                 .semantics {
                                     role = Role.Tab
                                     selected = isSelected
                                 }
-                                .padding(top = 12.dp, bottom = 8.dp),
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Box(
                             modifier =
                                 Modifier.graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                    translationY = iconLift
+                                    val s = bounceScale.value
+                                    scaleX = s
+                                    scaleY = s
+                                    translationY = iconLiftState.value
                                 }
                         ) {
-                            NavVectorIcon(key, tint, Modifier.size(22.dp))
+                            NavVectorIcon(key, { tintState.value }, Modifier.size(21.dp))
                         }
                         Text(
                             labels[idx],
@@ -797,7 +891,13 @@ fun TelemetryBottomBar(
 
 @Composable
 fun NavVectorIcon(route: String, tint: Color, modifier: Modifier = Modifier) {
+    NavVectorIcon(route, tintProvider = { tint }, modifier = modifier)
+}
+
+@Composable
+fun NavVectorIcon(route: String, tintProvider: () -> Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
+        val tint = tintProvider()
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
