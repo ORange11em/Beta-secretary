@@ -120,7 +120,7 @@ fun ServiceSettings(d: Desk, prefs: Prefs) {
 
     GeminiVisionSettings(context)
 
-    val chevronAngle by
+    val chevronAngleState =
         animateFloatAsState(
             targetValue = if (expanded) 180f else 0f,
             animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
@@ -158,7 +158,7 @@ fun ServiceSettings(d: Desk, prefs: Prefs) {
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (expanded) "ซ่อนตั้งค่า AI และ Push" else "แสดงตั้งค่า AI และ Push",
                 tint = t.muted,
-                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronAngle },
+                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronAngleState.value },
             )
         }
 
@@ -646,7 +646,7 @@ fun GeminiVisionSettings(context: android.content.Context) {
     var message by remember { mutableStateOf("") }
     var errorSeq by remember { mutableIntStateOf(0) }
     var expanded by rememberSaveable { mutableStateOf(true) }
-    val chevronAngle by
+    val chevronAngleState =
         animateFloatAsState(
             targetValue = if (expanded) 180f else 0f,
             animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
@@ -684,7 +684,7 @@ fun GeminiVisionSettings(context: android.content.Context) {
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (expanded) "ซ่อนตั้งค่า Gemini Vision" else "แสดงตั้งค่า Gemini Vision",
                 tint = t.muted,
-                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronAngle },
+                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronAngleState.value },
             )
         }
 

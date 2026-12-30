@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaMorphingSubmitButton
 import app.beta.ui.components.BetaTextField
+import app.beta.ui.components.MorphButtonPhase
 import app.beta.ui.motion.BetaMotionDuration
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaTransitions
@@ -57,7 +59,7 @@ fun transaction(book: Obj, original: Obj?, values: Obj): Proposal {
 }
 
 @Composable
-fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
+fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime, recentSaveSuccess: Boolean = false) {
     val t = telemetry
     val reduceMotion = BetaThemeTokens.reduceMotion
     @Composable
@@ -128,7 +130,7 @@ fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
             Entry(label, state.value) { state.value = it }
         }
 
-        val arrowRot by
+        val arrowRotState =
             animateFloatAsState(
                 targetValue = if (showMore) 180f else 0f,
                 animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -156,7 +158,7 @@ fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (showMore) "ย่อรายละเอียด" else "ขยายรายละเอียด",
                 tint = t.muted,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRot },
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRotState.value },
             )
         }
 
@@ -187,18 +189,48 @@ fun MoneyForm(d: Desk, original: Obj?, now: LocalDateTime) {
             }
         }
 
-        Action("ตรวจจำนวนเงิน") {
-            val values = allStates.mapValues { JsonPrimitive(it.value.value.trim()) }
-            val raw = amount
-            val type = if (kind == "รายรับ") "income" else "expense"
-            d.proposeEdit(if (original == null) "amount" else null) { book ->
-                transaction(
-                    book,
-                    original,
-                    Obj(values)
-                        .change("type" to JsonPrimitive(type), "amount" to JsonPrimitive(satang(raw))),
-                )
+        val busy by d.busy.collectAsStateWithLifecycle()
+        val undoRev by d.undo.collectAsStateWithLifecycle()
+        val initialUndo = remember { undoRev }
+        val scope = rememberCoroutineScope()
+        var submitted by remember { mutableStateOf(false) }
+        var loadingPulse by remember { mutableStateOf(false) }
+        val buttonPhase =
+            when {
+                recentSaveSuccess || (submitted && undoRev != initialUndo) -> MorphButtonPhase.Success
+                loadingPulse || (submitted && busy) -> MorphButtonPhase.Loading
+                else -> MorphButtonPhase.Idle
+            }
+        LaunchedEffect(buttonPhase) {
+            if (buttonPhase == MorphButtonPhase.Success) {
+                delay(1400L)
+                submitted = false
             }
         }
+        BetaMorphingSubmitButton(
+            label = if (original == null) "＋  บันทึกรายการ" else "＋  บันทึกการแก้ไข",
+            phase = buttonPhase,
+            onClick = {
+                submitted = true
+                if (!reduceMotion) {
+                    loadingPulse = true
+                    scope.launch {
+                        delay(320L)
+                        loadingPulse = false
+                    }
+                }
+                val values = allStates.mapValues { JsonPrimitive(it.value.value.trim()) }
+                val raw = amount
+                val type = if (kind == "รายรับ") "income" else "expense"
+                d.proposeEdit(if (original == null) "amount" else null) { book ->
+                    transaction(
+                        book,
+                        original,
+                        Obj(values)
+                            .change("type" to JsonPrimitive(type), "amount" to JsonPrimitive(satang(raw))),
+                    )
+                }
+            },
+        )
     }
 }

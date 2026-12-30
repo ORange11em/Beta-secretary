@@ -25,7 +25,9 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
 import app.beta.ui.components.BetaCard
+import app.beta.ui.components.BetaCatPawProgressRow
 import app.beta.ui.components.BetaChip
+import app.beta.ui.components.BetaDieCutSticker
 import app.beta.ui.components.BetaEmptyState
 import app.beta.ui.components.BetaOutlinedButton
 import app.beta.ui.components.BetaPrimaryButton
@@ -39,14 +41,16 @@ import app.beta.ui.motion.BetaMotionEasing
 import app.beta.ui.motion.BetaMotionSpec
 import app.beta.ui.motion.BetaStrikethroughText
 import app.beta.ui.motion.BetaTransitions
+import app.beta.ui.motion.betaAnimateItem
 import app.beta.ui.motion.betaErrorShake
-import app.beta.ui.motion.betaPressScale
 import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.motion.pressScale
 import app.beta.ui.theme.BetaRadius
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
+import app.beta.ui.theme.stitchedBorder
 import java.time.*
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -73,7 +77,7 @@ fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go
         val sem = BetaThemeTokens.semantic
         val reduceMotion = BetaThemeTokens.reduceMotion
         val isHidden = key in hidden
-        val cardAlpha by
+        val cardAlphaState =
             animateFloatAsState(
                 targetValue = if (isHidden) 0.55f else 1f,
                 animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -107,12 +111,11 @@ fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go
                         ?.takeIf { it.isNotBlank() }?.let { "ล่าสุด $it กก." } ?: "สัดส่วน • สัปดาห์"
                 else -> ""
             }
-
         BetaCard(
             modifier =
-                Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+                betaAnimateItem()
                     .betaStaggeredItem(1 + idx, "care-mod-$key")
-                    .graphicsLayer { alpha = cardAlpha },
+                    .graphicsLayer { alpha = cardAlphaState.value },
             padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
             onClick = if (isHidden) null else ({ go(key) }),
             onClickLabel = "เปิดหน้า${titles.getValue(key)}",
@@ -169,7 +172,7 @@ fun LazyListScope.care(d: Desk, b: Obj, prefs: Prefs, now: LocalDateTime, go: Go
         val day = b.day(date.toString())
         val hasData = !day.isEmpty()
         BetaCard(
-            modifier = Modifier.betaStaggeredItem(idx, "care-day-$date"),
+            modifier = betaAnimateItem().betaStaggeredItem(idx, "care-day-$date"),
             padding = PaddingValues(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
         ) {
             Row(
@@ -229,7 +232,7 @@ fun LazyListScope.module(
                     val reduceMotion = BetaThemeTokens.reduceMotion
                     val qty = day.number("waterMl")
                     val bottleSaved = b.text("bottleMl").toIntOrNull()?.takeIf { it in 1..9999 }
-                    val fill by
+                    val fillState =
                         animateFloatAsState(
                             targetValue = (qty % 1000).toFloat() / 1000f,
                             animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
@@ -244,11 +247,21 @@ fun LazyListScope.module(
                     }
 
                     Box(Modifier.fillMaxWidth().betaStaggeredItem(0, "water-hero")) {
-                        BetaCard(accentBorder = if (qty >= 2000L) sem.success.copy(alpha = 0.55f) else null) {
+                        BetaCard(
+                            modifier =
+                                Modifier.stitchedBorder(
+                                    inset = 6.dp,
+                                    color =
+                                        if (qty >= 2000L) sem.success.copy(alpha = 0.55f)
+                                        else sem.stitchedBorder,
+                                ),
+                            containerColor = sem.babyBlueContainer,
+                            accentBorder = if (qty >= 2000L) sem.success.copy(alpha = 0.55f) else null,
+                        ) {
                             LiveBadge(
                                 label = if (qty >= 2000L) "HYDRATION • ครบ 2 ลิตรแล้ว" else "HYDRATION TRACKER",
                                 active = qty > 0L,
-                                color = if (qty >= 2000L) sem.success else t.accent,
+                                color = if (qty >= 2000L) sem.success else sem.babyBlueAccent,
                             )
                             TelemetryStat(
                                 label = "น้ำดื่มวันนี้",
@@ -263,13 +276,18 @@ fun LazyListScope.module(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             LinearProgressIndicator(
-                                progress = { fill },
+                                progress = { fillState.value },
                                 modifier =
                                     Modifier.fillMaxWidth()
                                         .height(10.dp)
                                         .clip(RoundedCornerShape(BetaRadius.pill)),
-                                color = if (qty >= 2000L) sem.success else t.accent,
-                                trackColor = t.surfaceRaised,
+                                color = if (qty >= 2000L) sem.success else sem.babyBlueAccent,
+                                trackColor = t.ink.copy(alpha = 0.12f),
+                            )
+                            BetaCatPawProgressRow(
+                                waterMl = qty,
+                                waterGoalMl = 2000L,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         }
                         BetaMiniConfettiBurst(trigger = burst, modifier = Modifier.matchParentSize())
@@ -391,7 +409,7 @@ fun LazyListScope.module(
                                 modifier =
                                     Modifier.fillMaxWidth()
                                         .heightIn(min = BetaTouchTarget.min)
-                                        .betaPressScale(rowSrc, 0.98f)
+                                        .pressScale(rowSrc, 0.96f)
                                         .clip(rowShape)
                                         .background(if (checked) sem.successContainer else t.surfaceRaised)
                                         .border(
@@ -621,7 +639,7 @@ fun LazyListScope.module(
                     val glow = day.obj("glowUp")
                     val goals = remember { listOf("ดูแลผิว", "ยืดตัว", "พักสายตา", "เตรียมเสื้อผ้า") }
                     val doneCount = goals.count { glow.text(it) == "true" }
-                    val progress by
+                    val progressState =
                         animateFloatAsState(
                             targetValue = doneCount.toFloat() / goals.size.toFloat(),
                             animationSpec = BetaMotionSpec.smoothSpring(reduceMotion),
@@ -658,7 +676,7 @@ fun LazyListScope.module(
                                 )
                             }
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { progressState.value },
                                 modifier =
                                     Modifier.fillMaxWidth()
                                         .height(6.dp)
@@ -677,7 +695,7 @@ fun LazyListScope.module(
                                     modifier =
                                         Modifier.fillMaxWidth()
                                             .heightIn(min = BetaTouchTarget.min)
-                                            .betaPressScale(rowSrc, 0.98f)
+                                            .pressScale(rowSrc, 0.96f)
                                             .clip(rowShape)
                                             .background(if (isDone) sem.successContainer else t.surfaceRaised)
                                             .border(
@@ -753,6 +771,13 @@ fun LazyListScope.module(
                 BetaEmptyState(
                     title = "ยังไม่มีประวัติสัดส่วน",
                     subtitle = "กรอกน้ำหนักหรือสัดส่วนด้านบนเพื่อเริ่มติดตามแนวโน้มรายสัปดาห์",
+                    illustration = {
+                        BetaDieCutSticker(
+                            resId = chibiIds.getValue("beta_progress_0"),
+                            contentDescription = "เบต้าสติกเกอร์หน้าความคืบหน้า",
+                            size = 100.dp,
+                        )
+                    },
                 )
             }
         } else {
@@ -1136,6 +1161,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
         onAction = { go("chat") },
         onPortraitClick = { go("chat") },
         accentColor = if ((total?.sodium ?: 0) > 2000) t.amber else t.accent,
+        modifier = Modifier.betaStaggeredItem(0, "food-hero-$key"),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -1196,6 +1222,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
             scanNotice = ""
             scanError = ""
         },
+        modifier = Modifier.betaStaggeredItem(1, "food-scanner-$key"),
     )
 
     // Classic Meal Sets (Noodles + Dinner Sets)
@@ -1205,6 +1232,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
 
     // Auto-filled Meal Form Card
     TelemetryCard(
+        modifier = Modifier.betaStaggeredItem(2, "food-form-$key"),
         accentBorder = if (scannedResult != null) t.lime.copy(alpha = 0.65f) else null,
     ) {
         Row(
@@ -1288,7 +1316,7 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
         }
     if (allMeals.isNotEmpty()) {
         SectionHeader("รายการมื้อวันนี้ • ${allMeals.size} รายการ")
-        allMeals.forEach { (group, index, meal) ->
+        allMeals.forEachIndexed { mealIdx, (group, index, meal) ->
             val label =
                 meal
                     .text("name")
@@ -1298,7 +1326,10 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
             val kcalStr = meal.text("kcal").ifBlank { "—" }
             val proteinStr = meal.text("protein").ifBlank { "—" }
             val sodiumStr = meal.text("sodium").ifBlank { "—" }
-            TelemetryCard(padding = PaddingValues(14.dp)) {
+            TelemetryCard(
+                modifier = Modifier.betaStaggeredItem(3 + mealIdx, "food-meal-$group-$index"),
+                padding = PaddingValues(14.dp),
+            ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1350,7 +1381,10 @@ private fun Food(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: Go) 
     }
 
     // Saved meal photo gallery
-    TelemetryCard(padding = PaddingValues(14.dp)) {
+    TelemetryCard(
+        modifier = Modifier.betaStaggeredItem(4, "food-gallery-$key"),
+        padding = PaddingValues(14.dp),
+    ) {
         Gallery(d, b, "food", key)
     }
 }
@@ -1370,13 +1404,14 @@ internal fun FoodScannerCard(
     onPickPhoto: () -> Unit,
     onOpenGeminiSettings: () -> Unit,
     onClearScan: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val t = telemetry
     val sem = BetaThemeTokens.semantic
     val reduceMotion = BetaThemeTokens.reduceMotion
 
     TelemetryCard(
-        modifier = Modifier.betaSmoothContentSize(),
+        modifier = modifier.betaSmoothContentSize(),
         accentBorder =
             when {
                 scannedResult != null -> t.lime.copy(alpha = 0.7f)
@@ -1589,8 +1624,12 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
             onAction = { go("chat") },
             onPortraitClick = { go("chat") },
             accentColor = t.lime,
+            modifier = Modifier.betaStaggeredItem(0, "workout-rest-hero-$key"),
         )
-        TelemetryCard(padding = PaddingValues(14.dp)) {
+        TelemetryCard(
+            modifier = Modifier.betaStaggeredItem(1, "workout-rest-mode-$key"),
+            padding = PaddingValues(14.dp),
+        ) {
             Text(
                 "โหมดโค้ช",
                 color = t.muted,
@@ -1627,7 +1666,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
     var readinessOpen by rememberSaveable { mutableStateOf(hasSymptom) }
     val reduceMotion = BetaThemeTokens.reduceMotion
     val haptic = LocalHapticFeedback.current
-    val readinessArrowRot by
+    val readinessArrowRotState =
         animateFloatAsState(
             targetValue = if (readinessOpen) 180f else 0f,
             animationSpec = BetaMotionSpec.enterTween(reduceMotion, BetaMotionDuration.short),
@@ -1635,7 +1674,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
         )
 
     TelemetryCard(
-        modifier = Modifier.betaSmoothContentSize(),
+        modifier = Modifier.betaStaggeredItem(0, "workout-settings-$key").betaSmoothContentSize(),
         accentBorder = if (hasSymptom) t.amber.copy(alpha = 0.6f) else null,
         padding = PaddingValues(14.dp),
     ) {
@@ -1680,7 +1719,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (readinessOpen) "ย่อเช็กก่อนฝึก" else "ขยายเช็กก่อนฝึก",
                 tint = t.muted,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = readinessArrowRot },
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = readinessArrowRotState.value },
             )
         }
 
@@ -1803,6 +1842,7 @@ private fun Workout(d: Desk, b: Obj, key: String, prefs: Prefs, slot: Int, go: G
         actionLabel = "คุยกับเบต้า",
         onAction = { go("chat") },
         onPortraitClick = { go("chat") },
+        modifier = Modifier.betaStaggeredItem(1, "workout-gen-hero-$key"),
     )
     SectionHeader("ท่าฝึกพื้นฐาน • $setCount เซตต่อท่า")
     generalMoves.forEachIndexed { i, move ->
@@ -1881,12 +1921,11 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
                     Box(
                         modifier =
                             Modifier.heightIn(min = BetaTouchTarget.min)
-                                .betaPressScale(addSrc)
-                                .clip(RoundedCornerShape(BetaRadius.sm))
+                                .pressScale(addSrc, 0.96f)
+                                .clip(app.beta.ui.theme.BetaShapeTokens.button)
                                 .background(t.surfaceRaised)
-                                .border(1.dp, t.border, RoundedCornerShape(BetaRadius.sm))
+                                .border(0.75.dp, t.border, app.beta.ui.theme.BetaShapeTokens.button)
                                 .clickable(interactionSource = addSrc, indication = null) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onAdd()
                                 }
                                 .padding(horizontal = BetaSpacing.sm, vertical = BetaSpacing.xs),
@@ -1897,11 +1936,10 @@ private fun Countdown(end: Long, onAdd: () -> Unit, onSkip: () -> Unit) {
                     Box(
                         modifier =
                             Modifier.heightIn(min = BetaTouchTarget.min)
-                                .betaPressScale(skipSrc)
-                                .clip(RoundedCornerShape(BetaRadius.sm))
+                                .pressScale(skipSrc, 0.96f)
+                                .clip(app.beta.ui.theme.BetaShapeTokens.button)
                                 .background(t.accent)
                                 .clickable(interactionSource = skipSrc, indication = null) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSkip()
                                 }
                                 .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),

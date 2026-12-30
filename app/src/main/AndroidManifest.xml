@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
     <application android:usesCleartextTraffic="false" android:icon="@drawable/icon" android:dataExtractionRules="@xml/data_rules" tools:targetApi="33" android:name=".BetaApp" android:label="เบต้า • Dev" android:allowBackup="false" android:fullBackupContent="false"
-        android:enableOnBackInvokedCallback="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:enableOnBackInvokedCallback="true" android:theme="@style/Theme.Beta">
         <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider" tools:node="remove"/>
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -32,7 +32,7 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Beta.Splash" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

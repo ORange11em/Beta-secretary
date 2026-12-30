@@ -19,11 +19,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -33,12 +35,25 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.*
+import app.beta.ui.components.BetaBottomSheet
 import app.beta.ui.components.BetaCard
 import app.beta.ui.components.BetaChip
+import app.beta.ui.components.BetaCookieAvatar
+import app.beta.ui.components.BetaDieCutSticker
 import app.beta.ui.components.BetaEmptyState
+import app.beta.ui.components.BetaFloatingPetalsCanvas
+import app.beta.ui.components.BetaGradientShineButton
+import app.beta.ui.components.BetaGraphemeTypewriterText
+import app.beta.ui.components.BetaKonfettiOverlay
+import app.beta.ui.components.BetaMascot
+import app.beta.ui.components.BetaMood
 import app.beta.ui.components.BetaOutlinedButton
 import app.beta.ui.components.BetaPrimaryButton
 import app.beta.ui.components.BetaTextField
+import app.beta.ui.components.BetaWellnessBentoGrid
+import app.beta.ui.components.betaTimeOfDayGreeting
+import app.beta.ui.components.computeInactiveDays
+import app.beta.ui.components.resolveTodayBetaMood
 import app.beta.ui.motion.BetaBreathingAura
 import app.beta.ui.motion.BetaCountdownRing
 import app.beta.ui.motion.BetaMotionDuration
@@ -48,15 +63,20 @@ import app.beta.ui.motion.BetaStreamingText
 import app.beta.ui.motion.BetaTransitions
 import app.beta.ui.motion.BetaTypingDots
 import app.beta.ui.motion.LocalThemeReveal
+import app.beta.ui.motion.betaAnimateItem
 import app.beta.ui.motion.betaErrorShake
-import app.beta.ui.motion.betaPressScale
+import app.beta.ui.motion.betaSharedMascot
 import app.beta.ui.motion.betaSmoothContentSize
 import app.beta.ui.motion.betaStaggeredItem
+import app.beta.ui.motion.chatBubbleSpringEntrance
+import app.beta.ui.motion.pressScale
 import app.beta.ui.theme.BetaRadius
+import app.beta.ui.theme.BetaShapeTokens
 import app.beta.ui.theme.BetaSpacing
 import app.beta.ui.theme.BetaThemeTokens
 import app.beta.ui.theme.BetaTouchTarget
-import app.beta.ui.theme.BetaUiThemePrefs
+import app.beta.ui.theme.coloredButtonShadow
+import app.beta.ui.theme.stitchedBorder
 import java.time.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -78,6 +98,7 @@ private data class WelcomeSlide(
     val page: String,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 fun LazyListScope.today(
     d: Desk,
     b: Obj,
@@ -86,6 +107,8 @@ fun LazyListScope.today(
     slot: Int,
     go: Go,
     model: ReadModel,
+    listState: LazyListState? = null,
+    savedRecently: Boolean = false,
 ) {
     val date = now.toLocalDate().toString()
     val day = b.day(date)
@@ -132,17 +155,14 @@ fun LazyListScope.today(
                     pageSpacing = BetaSpacing.sm,
                 ) { pageIdx ->
                     val slide = slides[pageIdx]
-                    val pageOffset =
+                    val pageOffsetProvider = {
                         ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction)
                             .coerceIn(-1f, 1f)
-                    val portraitShiftPx =
-                        if (reduceMotion) 0f else with(LocalDensity.current) { (pageOffset * 28.dp.toPx()) }
-                    val textShiftPx =
-                        if (reduceMotion) 0f else with(LocalDensity.current) { (pageOffset * 14.dp.toPx()) }
+                    }
 
                     Box(
                         Modifier.fillMaxWidth()
-                            .heightIn(min = if (largeFont) 300.dp else 348.dp)
+                            .heightIn(min = if (largeFont) 320.dp else 372.dp)
                             .clip(shape)
                             .background(
                                 if (t.dark)
@@ -151,23 +171,25 @@ fun LazyListScope.today(
                                     )
                                 else
                                     Brush.verticalGradient(
-                                        listOf(t.surface, t.surfaceRaised.copy(alpha = 0.7f))
+                                        listOf(BetaThemeTokens.semantic.softPinkContainer.copy(alpha = 0.72f), t.surface)
                                     )
                             )
+                            .stitchedBorder(inset = 6.dp)
                             .border(1.dp, t.border, shape)
                     ) {
-                        // Layer 1: Parallax radial glow background
+                        // Layer 1: Parallax radial glow + drifting flower petals
                         Canvas(Modifier.matchParentSize()) {
-                            val glowOffsetX = if (reduceMotion) 0f else -pageOffset * size.width * 0.22f
+                            val glowOffsetX =
+                                if (reduceMotion) 0f else -pageOffsetProvider() * size.width * 0.22f
                             drawRect(
                                 brush =
                                     Brush.radialGradient(
                                         listOf(
-                                            t.accent.copy(alpha = if (t.dark) 0.28f else 0.14f),
+                                            t.accent.copy(alpha = if (t.dark) 0.28f else 0.16f),
                                             Color.Transparent,
                                         ),
                                         center =
-                                            androidx.compose.ui.geometry.Offset(
+                                            Offset(
                                                 size.width * 0.5f + glowOffsetX,
                                                 size.height * 0.42f,
                                             ),
@@ -175,17 +197,32 @@ fun LazyListScope.today(
                                     )
                             )
                         }
+                        BetaFloatingPetalsCanvas(modifier = Modifier.matchParentSize())
                         Box(Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) {
                             LiveBadge(slide.badge)
                         }
-                        // Layer 2: Parallax Beta character
+                        // Layer 2: Spring bounce-in + greeting sway Beta mascot
                         Box(
                             Modifier.align(Alignment.BottomCenter)
-                                .padding(bottom = 64.dp)
-                                .graphicsLayer { translationX = portraitShiftPx },
+                                .padding(bottom = 72.dp)
+                                .graphicsLayer {
+                                    translationX =
+                                        if (reduceMotion) 0f else pageOffsetProvider() * 28.dp.toPx()
+                                },
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            Avatar(slide.page, slot, if (largeFont) 172 else 216) { go("chat") }
+                            if (pageIdx == 0) {
+                                BetaMascot(
+                                    mood = BetaMood.Happy,
+                                    size = if (largeFont) 172.dp else 216.dp,
+                                    showMorphBackdrop = true,
+                                    enableTapReaction = true,
+                                    welcomeEntrance = true,
+                                    speechBubbleAlignTopStart = false,
+                                )
+                            } else {
+                                Avatar(slide.page, slot, if (largeFont) 172 else 212) { go("chat") }
+                            }
                         }
                         Box(
                             Modifier.fillMaxWidth()
@@ -195,15 +232,18 @@ fun LazyListScope.today(
                                     Brush.verticalGradient(
                                         listOf(
                                             Color.Transparent,
-                                            t.bg.copy(alpha = 0.96f),
+                                            t.bg.copy(alpha = 0.94f),
                                         )
                                     )
                                 )
                         )
-                        // Layer 3: Foreground copy with gentle parallax
+                        // Layer 3: Staggered foreground copy with gentle parallax
                         Column(
                             Modifier.align(Alignment.BottomCenter)
-                                .graphicsLayer { translationX = textShiftPx }
+                                .graphicsLayer {
+                                    translationX =
+                                        if (reduceMotion) 0f else pageOffsetProvider() * 14.dp.toPx()
+                                }
                                 .padding(horizontal = 20.dp, vertical = 18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(BetaSpacing.xxs),
@@ -213,32 +253,34 @@ fun LazyListScope.today(
                                 color = t.ink,
                                 style = MaterialTheme.typography.displaySmall,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier.betaStaggeredItem(1, "welcome-title-$pageIdx"),
                             )
                             Text(
                                 slide.subtitle,
                                 color = t.muted,
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier.betaStaggeredItem(2, "welcome-sub-$pageIdx"),
                             )
                         }
                     }
                 }
 
-                // Elastic expanding page indicator
+                // Elastic expanding page indicator (width & color deferred to layout/draw)
                 Row(
-                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(1, "welcome-dots"),
+                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(2, "welcome-dots"),
                     horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     repeat(slides.size) { idx ->
                         val active = pagerState.currentPage == idx
-                        val dotWidth by
+                        val dotWidthState =
                             animateDpAsState(
                                 targetValue = if (active) 26.dp else 8.dp,
                                 animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
                                 label = "welcomeDotW",
                             )
-                        val dotColor by
+                        val dotColorState =
                             animateColorAsState(
                                 targetValue = if (active) t.accent else t.border,
                                 animationSpec =
@@ -246,19 +288,32 @@ fun LazyListScope.today(
                                 label = "welcomeDotC",
                             )
                         Box(
-                            Modifier.width(dotWidth)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(BetaRadius.pill))
-                                .background(dotColor)
+                            Modifier.layout { measurable, _ ->
+                                    val w = dotWidthState.value.roundToPx().coerceAtLeast(1)
+                                    val h = 8.dp.roundToPx()
+                                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                                    layout(w, h) { placeable.placeRelative(0, 0) }
+                                }
+                                .drawBehind {
+                                    val r = size.height / 2f
+                                    drawRoundRect(
+                                        color = dotColorState.value,
+                                        cornerRadius = CornerRadius(r, r),
+                                    )
+                                }
                         )
                     }
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(2, "welcome-cta"),
+                    modifier = Modifier.fillMaxWidth().betaStaggeredItem(3, "welcome-cta"),
                     verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                 ) {
-                    Action("เริ่มด้วยสมุดเปล่า") { d.setting("started", "1") }
+                    BetaGradientShineButton(
+                        label = "เริ่มด้วยสมุดเปล่า",
+                        shineKey = "welcome-start-cta",
+                        onClick = { d.setting("started", "1") },
+                    )
                     BetaOutlinedButton("นำเข้าจาก Orange Fit", onClick = { go("backup") })
                     Text(
                         "เก็บข้อมูลในเครื่อง • ไม่มีบัญชีออนไลน์",
@@ -273,135 +328,445 @@ fun LazyListScope.today(
         return
     }
 
+    val waterMl = day.number("waterMl")
+    val waterGoalMl = 2000L
+    val w = day.obj("workout")
+    val progId = routine(now.toLocalDate(), w)
+    val level = prefs["level"] ?: "ปานกลาง"
+    val sets = when (level) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
+    val workoutIds = setIds(progId, sets)
+    val checks = w.obj("checks")
+    val doneChecks = workoutIds.count { checks.text(it) == "true" }
+    val nutritionTotals = totals(day.obj("nutrition"))
+    val foodKcal = nutritionTotals?.kcal ?: 0
+    val foodProtein = nutritionTotals?.protein ?: 0
+
     item("hello") {
         val t = telemetry
-        val haptic = LocalHapticFeedback.current
-        val greeting =
-            listOf("อรุณสวัสดิ์", "สวัสดี", "เย็นแล้ว", "พักกันเถอะ", "ราตรีสวัสดิ์")[slot] +
-                prefs["name"].orEmpty().let { if (it.isNotBlank()) " $it" else "" } +
-                "ค่ะ"
-        val w = day.obj("workout")
-        val progId = routine(now.toLocalDate(), w)
-        val level = prefs["level"] ?: "ปานกลาง"
-        val sets = when (level) { "หนัก" -> 4; "เบา" -> 2; else -> 3 }
-        val ids = setIds(progId, sets)
-        val checks = w.obj("checks")
-        val doneChecks = ids.count { checks.text(it) == "true" }
-        val waterText = day.text("waterMl").takeIf { it.isNotBlank() } ?: "0"
-        val stepsText = day.text("steps").takeIf { it.isNotBlank() } ?: "—"
+        val reduceMotion = BetaThemeTokens.reduceMotion
+        val sem = BetaThemeTokens.semantic
+        val greeting = betaTimeOfDayGreeting(now, prefs["name"].orEmpty())
+        val inactiveDays = remember(b, date) { computeInactiveDays(b, now.toLocalDate()) }
+        var showDailyTip by rememberSaveable { mutableStateOf(false) }
+        var waterCelebrate by remember { mutableIntStateOf(0) }
+        var prevWater by remember { mutableLongStateOf(waterMl) }
+        var happyFromGoal by remember { mutableStateOf(false) }
 
-        Box(Modifier.betaStaggeredItem(0, "today-hero")) {
-            BetaHeroCard(
-                page = "today",
-                slot = slot,
-                badge = greeting,
-                title =
-                    if (primary == null) "วันนี้อยากเริ่มจากอะไรดีคะ"
-                    else "เตรียมตัวสำหรับนัดถัดไปกันค่ะ",
-                subtitle = "โปรแกรมวันนี้ • ${programs.getValue(progId)}",
-                actionLabel = "คุยกับเบต้า",
-                onAction = { go("chat") },
-                onPortraitClick = { go("chat") },
+        LaunchedEffect(waterMl) {
+            if (prevWater < waterGoalMl && waterMl >= waterGoalMl) {
+                waterCelebrate += 1
+                happyFromGoal = true
+            }
+            prevWater = waterMl
+        }
+
+        val todayMood =
+            resolveTodayBetaMood(
+                now = now,
+                waterMl = waterMl,
+                waterGoalMl = waterGoalMl,
+                savedRecently = savedRecently || happyFromGoal,
+                inactiveDays = inactiveDays,
+                givingTips = showDailyTip,
+            )
+
+        // 3 drifting radial gradients (Strawberry Milk -> Lavender -> Baby Blue mesh feel)
+        val meshInf = if (reduceMotion) null else rememberInfiniteTransition(label = "heroMesh")
+        val driftA =
+            meshInf?.animateFloat(
+                initialValue = 0f,
+                targetValue = (2.0 * Math.PI).toFloat(),
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 11000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "meshDriftA",
+            ) ?: remember { mutableFloatStateOf(0f) }
+        val driftB =
+            meshInf?.animateFloat(
+                initialValue = 0f,
+                targetValue = (2.0 * Math.PI).toFloat(),
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 15000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "meshDriftB",
+            ) ?: remember { mutableFloatStateOf(1.2f) }
+
+        val cardShape = RoundedCornerShape(BetaRadius.xl)
+        val meshBaseA = if (t.dark) Color(0xFFFF9EC4).copy(alpha = 0.24f) else Color(0xFFFFB2D1).copy(alpha = 0.56f)
+        val meshBaseB = if (t.dark) Color(0xFF9C80E8).copy(alpha = 0.24f) else Color(0xFFE9DEFF).copy(alpha = 0.72f)
+        val meshBaseC = if (t.dark) Color(0xFF63B4F5).copy(alpha = 0.16f) else Color(0xFFD6EEFF).copy(alpha = 0.55f)
+        var showQuickAddSheet by rememberSaveable { mutableStateOf(false) }
+        val heroCardSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+
+        Box(Modifier.fillMaxWidth().betaStaggeredItem(0, "today-hero")) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(BetaSpacing.md),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Hero Card: Soft Pink container + stitched dashed border + mesh gradient + parallax
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .pressScale(heroCardSrc, pressedScale = 0.98f)
+                            .clip(cardShape)
+                            .background(sem.softPinkContainer, cardShape)
+                            .clickable(
+                                interactionSource = heroCardSrc,
+                                indication = null,
+                                onClickLabel = "เปิดหน้าคุยกับเบต้า",
+                            ) {
+                                go("chat")
+                            }
+                            .drawBehind {
+                                val scrollPx =
+                                    if (listState != null && !reduceMotion) {
+                                        if (listState.firstVisibleItemIndex == 0) {
+                                            listState.firstVisibleItemScrollOffset.toFloat()
+                                        } else 300f
+                                    } else 0f
+                                val parallaxY = scrollPx * 0.18f
+                                val a = driftA.value
+                                val bVal = driftB.value
+                                val wPx = size.width
+                                val hPx = size.height
+                                drawCircle(
+                                    brush =
+                                        Brush.radialGradient(
+                                            listOf(meshBaseA, Color.Transparent),
+                                            center =
+                                                Offset(
+                                                    wPx * (0.76f + 0.10f * kotlin.math.cos(a)),
+                                                    hPx * (0.34f + 0.10f * kotlin.math.sin(a)) - parallaxY,
+                                                ),
+                                            radius = wPx * 0.68f,
+                                        ),
+                                    radius = wPx * 0.68f,
+                                    center =
+                                        Offset(
+                                            wPx * (0.76f + 0.10f * kotlin.math.cos(a)),
+                                            hPx * (0.34f + 0.10f * kotlin.math.sin(a)) - parallaxY,
+                                        ),
+                                )
+                                drawCircle(
+                                    brush =
+                                        Brush.radialGradient(
+                                            listOf(meshBaseB, Color.Transparent),
+                                            center =
+                                                Offset(
+                                                    wPx * (0.20f + 0.12f * kotlin.math.sin(bVal)),
+                                                    hPx * (0.78f + 0.08f * kotlin.math.cos(bVal)) - parallaxY * 0.6f,
+                                                ),
+                                            radius = wPx * 0.64f,
+                                        ),
+                                    radius = wPx * 0.64f,
+                                    center =
+                                        Offset(
+                                            wPx * (0.20f + 0.12f * kotlin.math.sin(bVal)),
+                                            hPx * (0.78f + 0.08f * kotlin.math.cos(bVal)) - parallaxY * 0.6f,
+                                        ),
+                                )
+                                drawCircle(
+                                    brush =
+                                        Brush.radialGradient(
+                                            listOf(meshBaseC, Color.Transparent),
+                                            center =
+                                                Offset(
+                                                    wPx * (0.48f + 0.14f * kotlin.math.cos(bVal + 1.5f)),
+                                                    hPx * (0.14f + 0.08f * kotlin.math.sin(a + 0.7f)) - parallaxY * 0.35f,
+                                                ),
+                                            radius = wPx * 0.56f,
+                                        ),
+                                    radius = wPx * 0.56f,
+                                    center =
+                                        Offset(
+                                            wPx * (0.48f + 0.14f * kotlin.math.cos(bVal + 1.5f)),
+                                            hPx * (0.14f + 0.08f * kotlin.math.sin(a + 0.7f)) - parallaxY * 0.35f,
+                                        ),
+                                )
+                            }
+                            .stitchedBorder(inset = 6.dp)
+                            .border(0.75.dp, t.border, cardShape)
+                            .padding(start = BetaSpacing.md, top = BetaSpacing.md, bottom = BetaSpacing.sm, end = BetaSpacing.xs),
                 ) {
-                    val waterSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(
-                        Modifier.weight(1f)
-                            .heightIn(min = BetaTouchTarget.min)
-                            .betaPressScale(waterSrc)
-                            .clip(RoundedCornerShape(BetaRadius.sm))
-                            .clickable(
-                                interactionSource = waterSrc,
-                                indication = null,
-                                onClickLabel = "เปิดหน้าบันทึกน้ำดื่ม",
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                go("water")
-                            }
-                            .padding(vertical = BetaSpacing.xxs),
-                        contentAlignment = Alignment.CenterStart,
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 196.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        TelemetryStat(
-                            label = "น้ำดื่ม",
-                            value = waterText,
-                            unit = "มล.",
-                        )
-                    }
-                    Box(Modifier.width(1.dp).height(38.dp).background(t.border))
-                    val workoutSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(
-                        Modifier.weight(1f)
-                            .heightIn(min = BetaTouchTarget.min)
-                            .betaPressScale(workoutSrc)
-                            .clip(RoundedCornerShape(BetaRadius.sm))
-                            .clickable(
-                                interactionSource = workoutSrc,
-                                indication = null,
-                                onClickLabel = "เปิดหน้าฝึก",
+                        Column(
+                            modifier =
+                                Modifier.weight(1f)
+                                    .padding(end = BetaSpacing.xs, bottom = BetaSpacing.xs)
+                                    .graphicsLayer {
+                                        if (listState != null && !reduceMotion) {
+                                            val off =
+                                                if (listState.firstVisibleItemIndex == 0)
+                                                    listState.firstVisibleItemScrollOffset.toFloat()
+                                                else 260f
+                                            translationY = -off * 0.08f
+                                        }
+                                    },
+                            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                        ) {
+                            LiveBadge(
+                                label =
+                                    when (todayMood) {
+                                        BetaMood.Happy -> "เบต้าดีใจด้วยนะคะ"
+                                        BetaMood.Worried -> "อย่าลืมดื่มน้ำนะ"
+                                        BetaMood.Sleepy -> "ใกล้เวลานอนแล้ว"
+                                        BetaMood.Surprised -> "ว้าว! สวัสดีค่ะ"
+                                        BetaMood.Blush -> "เขินแล้วนะ >///<"
+                                        BetaMood.Pout -> "งอนนะ หายไป $inactiveDays วัน"
+                                        BetaMood.Wink -> "ทิปส์จากเบต้า ✦"
+                                        BetaMood.Normal -> "เบต้าพร้อมดูแล"
+                                    },
+                                active = true,
+                            )
+                            BetaGraphemeTypewriterText(
+                                text = greeting,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = t.ink,
+                                maxLines = 2,
+                            )
+                            Text(
+                                text =
+                                    when {
+                                        showDailyTip ->
+                                            if (waterMl < 1000L) "ลองจิบน้ำทีละนิดทุกชั่วโมง จะสดชื่นขึ้นเยอะเลยค่ะ~"
+                                            else "จดนัดเล็กๆ ก่อนนอนช่วยให้พรุ่งนี้ไม่เร่งรีบนะคะ ✦"
+                                        inactiveDays > 3L -> "คิดถึงนะคะ กลับมาจดวันดีๆ กันเถอะ"
+                                        primary == null -> "วันนี้อยากเริ่มจากอะไรดีคะ"
+                                        else -> "เตรียมตัวสำหรับนัดถัดไปกันค่ะ"
+                                    },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.muted,
+                                maxLines = 2,
+                            )
+                            Spacer(Modifier.height(BetaSpacing.xxs))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                go("workout")
+                                val chatSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                Box(
+                                    modifier =
+                                        Modifier.heightIn(min = 40.dp)
+                                            .pressScale(chatSrc, 0.96f)
+                                            .clip(BetaShapeTokens.chip)
+                                            .background(t.accent, BetaShapeTokens.chip)
+                                            .clickable(
+                                                interactionSource = chatSrc,
+                                                indication = null,
+                                                onClickLabel = "คุยกับเบต้า",
+                                            ) {
+                                                go("chat")
+                                            }
+                                            .padding(horizontal = BetaSpacing.sm + 2.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "คุยกับเบต้า",
+                                        color = t.onAccent,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                    )
+                                }
+                                val tipSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                Box(
+                                    modifier =
+                                        Modifier.heightIn(min = 40.dp)
+                                            .pressScale(tipSrc, 0.96f)
+                                            .clip(BetaShapeTokens.chip)
+                                            .background(
+                                                if (showDailyTip) sem.lavenderContainer else t.surface.copy(alpha = 0.85f),
+                                                BetaShapeTokens.chip,
+                                            )
+                                            .border(0.75.dp, t.border, BetaShapeTokens.chip)
+                                            .clickable(
+                                                interactionSource = tipSrc,
+                                                indication = null,
+                                                onClickLabel = "ดูทิปส์จากเบต้า",
+                                            ) {
+                                                showDailyTip = !showDailyTip
+                                            }
+                                            .padding(horizontal = BetaSpacing.sm, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (showDailyTip) "ซ่อนทิปส์" else "ทิปส์",
+                                        color = t.ink,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
-                            .padding(vertical = BetaSpacing.xxs),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        TelemetryStat(
-                            label = programs.getValue(progId),
-                            value = "$doneChecks/${ids.size}",
-                            valueColor = if (doneChecks > 0 && doneChecks == ids.size) t.lime else t.ink,
-                        )
-                    }
-                    Box(Modifier.width(1.dp).height(38.dp).background(t.border))
-                    val stepsSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(
-                        Modifier.weight(1f)
-                            .heightIn(min = BetaTouchTarget.min)
-                            .betaPressScale(stepsSrc)
-                            .clip(RoundedCornerShape(BetaRadius.sm))
-                            .clickable(
-                                interactionSource = stepsSrc,
-                                indication = null,
-                                onClickLabel = "เปิดหน้าสุขภาพ",
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                go("health")
-                            }
-                            .padding(vertical = BetaSpacing.xxs),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        TelemetryStat(
-                            label = "ก้าวเดิน",
-                            value = stepsText,
-                        )
+                        }
+
+                        // BetaMascot with Flower->Heart morph, random blink, tap squash&stretch + shared transition
+                        Box(
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    if (listState != null && !reduceMotion) {
+                                        val off =
+                                            if (listState.firstVisibleItemIndex == 0)
+                                                listState.firstVisibleItemScrollOffset.toFloat()
+                                            else 260f
+                                        translationY = off * 0.14f
+                                    }
+                                },
+                            contentAlignment = Alignment.BottomEnd,
+                        ) {
+                            BetaMascot(
+                                mood = todayMood,
+                                size = 166.dp,
+                                showMorphBackdrop = true,
+                                enableTapReaction = true,
+                                speechBubbleAlignTopStart = true,
+                                modifier = Modifier.betaSharedMascot("beta-mascot-shared"),
+                            )
+                        }
                     }
                 }
+
+                // Wellness Bento Grid ("การดูแลตัวเอง")
+                BetaWellnessBentoGrid(
+                    waterMl = waterMl,
+                    waterGoalMl = waterGoalMl,
+                    workoutName = programs.getValue(progId),
+                    workoutDone = doneChecks,
+                    workoutTotal = workoutIds.size,
+                    foodKcal = foodKcal,
+                    foodProtein = foodProtein,
+                    onWaterClick = { go("water") },
+                    onQuickAddWater = {
+                        d.send("ดื่มน้ำ 250 มล.", LocalDateTime.now(), false, opId())
+                    },
+                    onWorkoutClick = { go("workout") },
+                    onFoodClick = { go("food") },
+                    modifier = Modifier.betaStaggeredItem(1, "today-bento"),
+                )
+
+                // Primary "+ เพิ่มกิจกรรม" button with gradient + colored shadow + single shine sweep
+                BetaGradientShineButton(
+                    label = "＋  เพิ่มกิจกรรม",
+                    shineKey = "today-add-activity",
+                    onClick = { showQuickAddSheet = true },
+                    modifier = Modifier.betaStaggeredItem(2, "today-add-cta"),
+                )
+            }
+
+            // Konfetti celebration when hitting daily water goal
+            BetaKonfettiOverlay(
+                burstKey = waterCelebrate,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+
+        if (showQuickAddSheet) {
+            BetaBottomSheet(
+                onDismissRequest = { showQuickAddSheet = false },
+                title = "เพิ่มกิจกรรมด่วน",
+            ) {
+                Text(
+                    "เลือกสิ่งที่อยากบันทึกตอนนี้ได้เลยค่ะ",
+                    color = telemetry.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                BetaPrimaryButton(
+                    label = "＋  เพิ่มงานหรือนัดหมาย",
+                    onClick = {
+                        showQuickAddSheet = false
+                        d.setting("viewDate", date)
+                        d.addMeeting.value = true
+                        go("plan")
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    BetaOutlinedButton(
+                        label = "ดื่มน้ำ +250 มล.",
+                        onClick = {
+                            showQuickAddSheet = false
+                            d.send("ดื่มน้ำ 250 มล.", LocalDateTime.now(), false, opId())
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    BetaOutlinedButton(
+                        label = "ดื่มน้ำ +500 มล.",
+                        onClick = {
+                            showQuickAddSheet = false
+                            d.send("ดื่มน้ำ 500 มล.", LocalDateTime.now(), false, opId())
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                ) {
+                    BetaOutlinedButton(
+                        label = "บันทึกมื้ออาหาร",
+                        onClick = {
+                            showQuickAddSheet = false
+                            go("food")
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    BetaOutlinedButton(
+                        label = "เริ่มฝึกวันนี้",
+                        onClick = {
+                            showQuickAddSheet = false
+                            go("workout")
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                BetaOutlinedButton(
+                    label = "บันทึกรายรับ-รายจ่าย",
+                    onClick = {
+                        showQuickAddSheet = false
+                        go("finance")
+                    },
+                )
             }
         }
     }
 
     item("focus") {
         val t = telemetry
-        Box(Modifier.betaStaggeredItem(1, "today-focus")) {
+        val sem = BetaThemeTokens.semantic
+        Box(Modifier.betaStaggeredItem(3, "today-focus")) {
             if (primary == null) {
                 BetaEmptyState(
                     title = "ยังไม่มีนัดถัดไปในตอนนี้",
                     subtitle = "วางแผนงานหรือนัดหมายของวันนี้ไว้ให้เบต้าช่วยเตือนได้เลยค่ะ",
-                    actionLabel = "＋  เพิ่มกิจกรรม",
+                    actionLabel = "เปิดหน้าวางแผน",
                     onAction = {
                         d.setting("viewDate", date)
                         d.addMeeting.value = true
                         go("plan")
+                    },
+                    illustration = {
+                        BetaDieCutSticker(
+                            resId = chibiIds.getValue("beta_today_0"),
+                            contentDescription = "เบต้าสติกเกอร์หน้าวันนี้",
+                            size = 100.dp,
+                        )
                     },
                 )
             } else {
                 val minsLeft = Duration.between(now, primary.start()).toMinutes()
                 val showCountdown = minsLeft in 1L..120L
                 val isNow = primary.start() <= now
-                TelemetryCard(accentBorder = if (isNow || showCountdown) t.accent else null) {
+                TelemetryCard(
+                    accentBorder = if (isNow || showCountdown) t.accent else null,
+                    containerColor = sem.lavenderContainer,
+                ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -456,7 +821,7 @@ fun LazyListScope.today(
 
     val upcoming = agenda.drop(1)
     itemsIndexed(upcoming, key = { _, it -> "next" + it.text("id") }) { idx, it ->
-        Box(Modifier.animateItem().betaStaggeredItem(2 + idx, "today-up-" + it.text("id"))) {
+        Box(betaAnimateItem().betaStaggeredItem(4 + idx, "today-up-" + it.text("id"))) {
             Timeline(it) {
                 d.setting("viewDate", it.text("date"))
                 go("plan")
@@ -466,11 +831,10 @@ fun LazyListScope.today(
 
     item("pins") {
         val t = telemetry
-        val haptic = LocalHapticFeedback.current
         val pins =
             prefs["pins"]?.split(",")?.filter { it in modules }
                 ?: listOf("water", "workout", "food")
-        Box(Modifier.betaStaggeredItem(2 + upcoming.size, "today-pins")) {
+        Box(Modifier.betaStaggeredItem(4 + upcoming.size, "today-pins")) {
             TelemetryCard {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -491,19 +855,18 @@ fun LazyListScope.today(
                 ) {
                     pins.forEach { key ->
                         val pinSrc = remember(key) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                        val shape = RoundedCornerShape(BetaRadius.sm)
+                        val shape = app.beta.ui.theme.BetaShapeTokens.chip
                         Box(
                             modifier =
                                 Modifier.heightIn(min = BetaTouchTarget.min)
-                                    .betaPressScale(pinSrc)
+                                    .pressScale(pinSrc, pressedScale = 0.96f)
                                     .clip(shape)
                                     .background(t.surfaceRaised, shape)
-                                    .border(1.dp, t.border, shape)
+                                    .border(0.75.dp, t.border, shape)
                                     .clickable(
                                         interactionSource = pinSrc,
                                         indication = null,
                                     ) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         go(key)
                                     }
                                     .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
@@ -517,13 +880,6 @@ fun LazyListScope.today(
                         }
                     }
                 }
-                Text(
-                    "น้ำดื่มวันนี้ • " +
-                        (day.text("waterMl").takeIf { it.isNotBlank() }?.plus(" มล.")
-                            ?: "ยังไม่ได้บันทึก"),
-                    color = t.muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
     }
@@ -532,23 +888,20 @@ fun LazyListScope.today(
 @Composable
 fun Timeline(e: Obj, click: () -> Unit) {
     val t = telemetry
-    val haptic = LocalHapticFeedback.current
+    val sem = BetaThemeTokens.semantic
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val shape = RoundedCornerShape(BetaRadius.md)
+    val shape = RoundedCornerShape(BetaRadius.lg)
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = BetaTouchTarget.min)
-            .betaPressScale(source, pressedScale = 0.98f)
+            .pressScale(source, pressedScale = 0.96f)
             .clip(shape)
-            .background(t.surface, shape)
-            .border(1.dp, t.borderSubtle, shape)
+            .background(sem.lavenderContainer, shape)
+            .border(0.75.dp, t.borderSubtle, shape)
             .clickable(
                 interactionSource = source,
                 indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    click()
-                },
+                onClick = click,
             )
             .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -583,10 +936,25 @@ fun Chat(
 ) {
     val t = telemetry
     val reduceMotion = BetaThemeTokens.reduceMotion
-    val haptic = LocalHapticFeedback.current
     val busy by d.busy.collectAsStateWithLifecycle()
+    val pending by d.pending.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var message by draft(d, "chat")
     var operation by rememberSaveable { mutableStateOf(opId()) }
+    var typingWaveActive by remember { mutableStateOf(false) }
+    val isTyping = busy || (typingWaveActive && pending == null)
+
+    fun sendWithTypingWave(text: String, op: String = opId()) {
+        if (!reduceMotion) {
+            typingWaveActive = true
+            scope.launch {
+                delay(620L)
+                typingWaveActive = false
+            }
+        }
+        d.send(text, LocalDateTime.now(), operation = op)
+    }
+
     val nearest = remember(model, now) { model.near(now) }
     val gap = nearest?.let { Duration.between(now, it.start()).toMinutes() }
     val latestReply = prefs["reply"] ?: "ยังไม่มีข้อความ"
@@ -596,7 +964,7 @@ fun Chat(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
     ) {
-        // 1. Assistant Header Card with Breathing / Thinking Aura
+        // 1. Assistant Header Card with rotating MaterialShapes.Cookie9Sided Avatar + Shared Element Transition
         val hint =
             when {
                 gap != null && gap in 6..60 ->
@@ -615,26 +983,32 @@ fun Chat(
 
         BetaCard(
             modifier = Modifier.betaStaggeredItem(0, "chat-header"),
-            accentBorder = if (busy) t.accent.copy(alpha = 0.65f) else null,
+            accentBorder = if (isTyping) t.accent.copy(alpha = 0.65f) else null,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BetaBreathingAura(
-                    thinking = busy,
-                    modifier = Modifier.size(86.dp),
-                    accentColor = t.accent,
+                BetaCookieAvatar(
+                    isTyping = isTyping,
+                    size = 90.dp,
+                    modifier = Modifier.betaSharedMascot("beta-mascot-shared"),
                 ) {
                     Box(
                         modifier =
-                            Modifier.size(76.dp)
+                            Modifier.size(72.dp)
                                 .clip(CircleShape)
-                                .background(t.surfaceRaised),
+                                .background(t.surfaceRaised.copy(alpha = 0.55f)),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        Portrait("chat", slot, 76)
+                        BetaMascot(
+                            mood = if (isTyping) BetaMood.Normal else BetaMood.Wink,
+                            size = 72.dp,
+                            showMorphBackdrop = false,
+                            showSparkles = false,
+                            enableTapReaction = false,
+                        )
                     }
                 }
                 Column(
@@ -643,7 +1017,7 @@ fun Chat(
                 ) {
                     LiveBadge(
                         label =
-                            if (busy) "เบต้ากำลังประมวลผล..."
+                            if (isTyping) "เบต้ากำลังพิมพ์..."
                             else "คำสั่งในเครื่อง • " + titles[context],
                         active = true,
                     )
@@ -657,7 +1031,7 @@ fun Chat(
             PushInbox()
         }
 
-        // 2. Latest Reply Bubble (streaming word-by-word + 3-dot wave when thinking)
+        // 2. Latest Reply Bubble (spring scale 0.9 -> 1 + fade; 3-dot wave ~600ms before reply)
         Box(Modifier.fillMaxWidth().betaStaggeredItem(1, "chat-latest")) {
             val bubbleShape =
                 RoundedCornerShape(
@@ -677,22 +1051,18 @@ fun Chat(
                 verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
             ) {
                 Tag("กล่องข้อความ • คำตอบล่าสุด")
+                val replyScaleSpec = BetaMotionSpec.fastSpatial<Float>(reduceMotion)
                 AnimatedContent(
-                    targetState = busy to latestReply,
+                    targetState = isTyping to latestReply,
                     transitionSpec = {
                         if (reduceMotion) {
                             fadeIn(tween(BetaMotionDuration.reducedFade)) togetherWith
                                 fadeOut(tween(BetaMotionDuration.reducedFade))
                         } else {
-                            (fadeIn(
-                                tween(
-                                    BetaMotionDuration.medium,
-                                    easing = BetaMotionEasing.EmphasizedEnter,
-                                )
-                            ) +
-                                slideInVertically(
-                                    BetaMotionSpec.tactileSpring(false)
-                                ) { it / 3 }) togetherWith
+                            (scaleIn(
+                                initialScale = 0.9f,
+                                animationSpec = replyScaleSpec,
+                            ) + fadeIn(tween(BetaMotionDuration.short))) togetherWith
                                 fadeOut(
                                     tween(
                                         BetaMotionDuration.short,
@@ -710,7 +1080,7 @@ fun Chat(
                         ) {
                             BetaTypingDots(color = t.accent)
                             Text(
-                                "กำลังตรวจสอบคำสั่ง...",
+                                "เบต้ากำลังคิดคำตอบ...",
                                 color = t.muted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -752,15 +1122,19 @@ fun Chat(
             val sendSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Button(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (hasText) d.send(message, LocalDateTime.now(), operation = operation)
+                    if (hasText) sendWithTypingWave(message, operation)
                 },
                 modifier =
                     Modifier.fillMaxWidth()
                         .heightIn(min = BetaTouchTarget.buttonHeight)
-                        .betaPressScale(sendSrc),
+                        .pressScale(sendSrc, pressedScale = 0.96f)
+                        .coloredButtonShadow(
+                            color = t.accent,
+                            shape = app.beta.ui.theme.BetaShapeTokens.button,
+                            enabled = hasText,
+                        ),
                 interactionSource = sendSrc,
-                shape = RoundedCornerShape(BetaRadius.md),
+                shape = app.beta.ui.theme.BetaShapeTokens.button,
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = if (hasText) t.accent else t.surfaceRaised,
@@ -820,26 +1194,28 @@ fun Chat(
             )
         }
 
-        // 4. Quick-Prompt Suggestion Chips
-        BetaCard(
-            modifier = Modifier.betaStaggeredItem(3, "chat-prompts"),
-            padding = PaddingValues(BetaSpacing.sm + 2.dp),
+        // 4. Quick-Prompt Suggestion Chips in LazyRow with staggered entrance
+        val suggestions = remember {
+            listOf("ตารางวันนี้", "สรุปสัปดาห์", "อาหารวันนี้", "ท่านั่งยังไง", "แต่งตัวยังไง")
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().betaStaggeredItem(3, "chat-prompts"),
+            verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
             Tag("คำสั่งด่วน")
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
+                contentPadding = PaddingValues(horizontal = 2.dp),
             ) {
-                listOf("ตารางวันนี้", "สรุปสัปดาห์", "อาหารวันนี้", "ท่านั่งยังไง", "แต่งตัวยังไง")
-                    .forEach { label ->
-                        BetaChip(
-                            label = label,
-                            selected = false,
-                            onClick = { d.send(label, LocalDateTime.now()) },
-                        )
-                    }
+                itemsIndexed(suggestions, key = { _, it -> it }) { idx, label ->
+                    BetaChip(
+                        label = label,
+                        selected = false,
+                        onClick = { sendWithTypingWave(label) },
+                        modifier = Modifier.betaStaggeredItem(idx, "chat-suggest-$label"),
+                    )
+                }
             }
         }
     }
@@ -851,7 +1227,6 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
     val sem = BetaThemeTokens.semantic
     val reduceMotion = BetaThemeTokens.reduceMotion
     val haptic = LocalHapticFeedback.current
-    val ctx = LocalContext.current
     val themeReveal = LocalThemeReveal.current
     var name by draft(d, "name")
     var goal by draft(d, "goal")
@@ -860,19 +1235,15 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
     val currentTheme = prefs["theme"] ?: "มืด"
     var themeBarRect by remember { mutableStateOf<Rect?>(null) }
 
-    val dynamicSupported = remember { BetaUiThemePrefs.isDynamicColorSupported() }
-    val dynamicEnabled = BetaUiThemePrefs.isDynamicColorEnabled(ctx)
-    var dynamicRowRect by remember { mutableStateOf<Rect?>(null) }
-
     var pinsExpanded by rememberSaveable { mutableStateOf(true) }
     var privacyExpanded by rememberSaveable { mutableStateOf(true) }
-    val pinsChevron by
+    val pinsChevronState =
         animateFloatAsState(
             targetValue = if (pinsExpanded) 180f else 0f,
             animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
             label = "pinsChevron",
         )
-    val privacyChevron by
+    val privacyChevronState =
         animateFloatAsState(
             targetValue = if (privacyExpanded) 180f else 0f,
             animationSpec = BetaMotionSpec.tactileSpring(reduceMotion),
@@ -924,53 +1295,6 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
                 }
             }
 
-            if (dynamicSupported) {
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = BetaTouchTarget.min)
-                            .onGloballyPositioned { coords ->
-                                dynamicRowRect = coords.boundsInRoot()
-                            }
-                            .clip(RoundedCornerShape(BetaRadius.md))
-                            .background(t.surfaceRaised)
-                            .border(1.dp, t.borderSubtle, RoundedCornerShape(BetaRadius.md))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                themeReveal?.triggerReveal(dynamicRowRect?.center, t.bg)
-                                BetaUiThemePrefs.setDynamicColorEnabled(ctx, !dynamicEnabled)
-                            }
-                            .padding(horizontal = BetaSpacing.md, vertical = BetaSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(BetaSpacing.sm),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "สีอัตโนมัติตามเครื่อง (Material You)",
-                            color = t.ink,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            "ปรับโทนสีจากภาพพื้นหลัง Android 12+",
-                            color = t.muted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(
-                        checked = dynamicEnabled,
-                        onCheckedChange = { enabled ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            themeReveal?.triggerReveal(dynamicRowRect?.center, t.bg)
-                            BetaUiThemePrefs.setDynamicColorEnabled(ctx, enabled)
-                        },
-                        modifier =
-                            Modifier.semantics {
-                                contentDescription = "สีอัตโนมัติตามเครื่อง Material You"
-                            },
-                    )
-                }
-            }
-
             BetaOutlinedButton(
                 label = "ตู้เสื้อผ้า • ทุกลุค",
                 onClick = { go("closet") },
@@ -1008,7 +1332,7 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
                     imageVector = Icons.Outlined.KeyboardArrowDown,
                     contentDescription = if (pinsExpanded) "ซ่อนทางลัดของฉัน" else "แสดงทางลัดของฉัน",
                     tint = t.muted,
-                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = pinsChevron },
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = pinsChevronState.value },
                 )
             }
             AnimatedVisibility(
@@ -1079,7 +1403,7 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
                     imageVector = Icons.Outlined.KeyboardArrowDown,
                     contentDescription = if (privacyExpanded) "ซ่อนความเป็นส่วนตัว" else "แสดงความเป็นส่วนตัว",
                     tint = t.muted,
-                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = privacyChevron },
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = privacyChevronState.value },
                 )
             }
             AnimatedVisibility(
@@ -1632,9 +1956,8 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
     val list = model.chat(now.toLocalDate())
     if (list.isNotEmpty()) item("agenda") { SectionHeader("วันนี้และพรุ่งนี้") }
     itemsIndexed(list, key = { _, it -> "slot-" + it.text("id") }) { idx, e ->
-        val reduceMotion = BetaThemeTokens.reduceMotion
         Box(
-            Modifier.animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
+            betaAnimateItem()
                 .betaStaggeredItem(idx, "chat-slot-" + e.text("id"))
         ) {
             Timeline(e) {
@@ -1651,7 +1974,6 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
         contentType = { _, _ -> "chatLine" },
     ) { idx, row ->
         val t = telemetry
-        val reduceMotion = BetaThemeTokens.reduceMotion
         val userShape =
             RoundedCornerShape(
                 topStart = BetaRadius.lg,
@@ -1668,9 +1990,9 @@ fun LazyListScope.chatAgenda(model: ReadModel, now: LocalDateTime, d: Desk, go: 
             )
         Column(
             modifier =
-                Modifier.fillMaxWidth()
-                    .animateItem(placementSpec = BetaMotionSpec.offsetSpring(reduceMotion))
-                    .betaStaggeredItem(idx, "msg-bubble-" + row.text("id")),
+                betaAnimateItem()
+                    .fillMaxWidth()
+                    .chatBubbleSpringEntrance("msg-bubble-" + row.text("id")),
             verticalArrangement = Arrangement.spacedBy(BetaSpacing.xs),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
