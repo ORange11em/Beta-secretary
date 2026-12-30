@@ -7,12 +7,39 @@ plugins {
 android {
     namespace = "app.beta"
     compileSdk = 35
+    val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+    val resolvedVersionCode = if (ciRunNumber != null && ciRunNumber > 0) 100 + ciRunNumber else 3
+    val resolvedVersionName = if (ciRunNumber != null && ciRunNumber > 0) "0.4-dev.$ciRunNumber" else "0.3-dev"
+    val ksFilePath = System.getenv("BETA_KEYSTORE_FILE")?.takeIf { it.isNotBlank() && file(it).exists() }
+    val ksPassword = System.getenv("BETA_KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("BETA_KEY_ALIAS")
+    val ksKeyPassword = System.getenv("BETA_KEY_PASSWORD")
+    val hasPersistentKey =
+        ksFilePath != null &&
+            !ksPassword.isNullOrBlank() &&
+            !ksAlias.isNullOrBlank() &&
+            !ksKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        if (hasPersistentKey) {
+            create("betaPersistent") {
+                storeFile = file(ksFilePath!!)
+                storePassword = ksPassword
+                keyAlias = ksAlias
+                keyPassword = ksKeyPassword
+            }
+        }
+    }
+    val sharedSigning =
+        if (hasPersistentKey) signingConfigs.getByName("betaPersistent")
+        else signingConfigs.getByName("debug")
+
     defaultConfig {
         applicationId = "app.beta.secretary.dev"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3-dev"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -23,6 +50,9 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
     testOptions.unitTests.isIncludeAndroidResources = true
+    buildTypes.getByName("debug") {
+        signingConfig = sharedSigning
+    }
     buildTypes.getByName("release") {
         isMinifyEnabled = true
         isShrinkResources = true
@@ -30,19 +60,19 @@ android {
             getDefaultProguardFile("proguard-android-optimize.txt"),
             "proguard-rules.pro",
         )
-        // Debug signing for direct on-device release testing (replace with release keystore before Play Store publish)
-        signingConfig = signingConfigs.getByName("debug")
+        // Persistent CI signing key enables seamless in-place updates (ติดตั้งทับ) without uninstalling
+        signingConfig = sharedSigning
     }
     buildTypes.create("connected") {
         initWith(buildTypes.getByName("release"))
         applicationIdSuffix = ".connected"
-        signingConfig = signingConfigs.getByName("debug")
+        signingConfig = sharedSigning
         matchingFallbacks += "release"
     }
     buildTypes.create("benchmark") {
         initWith(buildTypes.getByName("release"))
         applicationIdSuffix = ".bench3"
-        signingConfig = signingConfigs.getByName("debug")
+        signingConfig = sharedSigning
         matchingFallbacks += "release"
     }
     lint {

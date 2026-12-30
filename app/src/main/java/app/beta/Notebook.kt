@@ -1496,6 +1496,9 @@ fun Profile(d: Desk, prefs: Prefs, go: Go) {
                 onClick = { go("backup") },
             )
         }
+
+        // 7. In-App 1-Tap Updater (install-over with persistent signing key)
+        AppUpdateCard(modifier = Modifier.betaStaggeredItem(6, "profile-updater"))
     }
 }
 

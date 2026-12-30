@@ -38,10 +38,11 @@
 > - **แนะนำ — Release APK (R8 ลื่นพิเศษ ~78 MB):** [Beta-Secretary-latest-release.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-release.apk) *(เปิด R8 Minify + Shrink Resources และเซ็นด้วย debug key เพื่อแตะติดตั้งทดสอบบนมือถือได้ทันที)*
 > - **Debug APK (~94 MB):** [Beta-Secretary-latest-debug.apk](https://github.com/ORange11em/Beta-secretary/releases/download/latest-debug/Beta-Secretary-latest-debug.apk)
 >
-> **วิธีติดตั้งบนมือถือ Android:**
-> 1. แตะปุ่ม **ดาวน์โหลด Release APK** ด้านบนเพื่อโหลดไฟล์ลงเครื่อง
-> 2. แตะเปิดไฟล์ `Beta-Secretary-latest-release.apk` จากแถบแจ้งเตือนหรือแอป *ไฟล์ / Downloads*
-> 3. หากระบบถาม ให้กดอนุญาต **ติดตั้งแอปที่ไม่รู้จัก (Install unknown apps)** แล้วกด **ติดตั้ง** *(ติดตั้งแยกจาก Orange Fit ข้อมูลไม่ทับกัน)*
+> **วิธีติดตั้งและอัปเดตแบบติดตั้งทับ (ข้อมูลไม่หาย):**
+> 1. **เช็กอัปเดตจากในแอปได้เลย:** ไปที่ **โปรไฟล์ → อัปเดตแอป (ติดตั้งทับ)** → แตะ **เช็กอัปเดต** → **ติดตั้งทับเลย** *(แอปจะดาวน์โหลด Release APK และเปิดหน้าติดตั้งทับของ Android ให้อัตโนมัติ)*
+> 2. **อัปเดตด้วยมือจากมือถือ:** แตะดาวน์โหลด `Beta-Secretary-latest-release.apk` แล้วแตะเปิดเพื่อติดตั้งทับได้เลย
+> 3. **ทุกบิลด์บน GitHub Actions เซ็นด้วยกุญแจถาวรเดียวกัน** (SHA-256: `ED:0B:C7:BB:58:5C:04:2D:EF:20:0F:54:4E:4D:94:E4:1D:43:13:85:32:5D:7D:47:72:89:63:AB:8B:E8:B6:6E`) และเพิ่ม `versionCode` อัตโนมัติทุกครั้ง (`100 + GITHUB_RUN_NUMBER`)
+> 4. **เปลี่ยนผ่านครั้งแรก (ครั้งเดียวเท่านั้น):** หากเครื่องเดิมติดตั้ง APK รุ่นเก่าก่อนเปลี่ยนเป็นกุญแจถาวร ให้ **ส่งออกไฟล์สำรอง (JSON / `.beta`)** → ลบแอปเก่า 1 ครั้ง → ติดตั้ง APK ใหม่ → นำเข้าข้อมูลกลับ จากนั้นรอบถัดไปจะติดตั้งทับได้ตลอดโดยไม่ต้องลบแอป *(ติดตั้งแยกจาก Orange Fit ข้อมูลไม่ทับกัน)*
 
 [สถานะและข้อจำกัด](docs/STATUS.md) · [คู่มือย้ายข้อมูล](docs/migration.md) · [การเชื่อมต่อ AI & Push](docs/services.md) · [แนวออกแบบ](docs/design.md) · [ตารางฟีเจอร์](docs/features.md) · [สัญญา JSON](docs/backup.schema.json) · [ภาพรวม 75 ลุค](docs/looks.jpg) · [ชิบิหลังบันทึก](docs/chibi.jpg)
 

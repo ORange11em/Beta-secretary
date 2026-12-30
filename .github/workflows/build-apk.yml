@@ -28,8 +28,29 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore persistent signing keystore
+        env:
+          BETA_KEYSTORE_BASE64: ${{ secrets.BETA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${BETA_KEYSTORE_BASE64}" ]; then
+            printf '%s' "${BETA_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/beta-signing.jks"
+            chmod 600 "${RUNNER_TEMP}/beta-signing.jks"
+            echo "Persistent signing keystore restored."
+          else
+            echo "No BETA_KEYSTORE_BASE64 secret found; falling back to debug keystore."
+          fi
+
       - name: Build Debug & Release APKs
+        env:
+          BETA_KEYSTORE_FILE: ${{ runner.temp }}/beta-signing.jks
+          BETA_KEYSTORE_PASSWORD: ${{ secrets.BETA_KEYSTORE_PASSWORD }}
+          BETA_KEY_ALIAS: ${{ secrets.BETA_KEY_ALIAS }}
+          BETA_KEY_PASSWORD: ${{ secrets.BETA_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assembleRelease --no-daemon
+
+      - name: Remove temporary signing keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/beta-signing.jks"
 
       - name: Upload Release APK artifact (R8)
         uses: actions/upload-artifact@v4
@@ -54,18 +75,23 @@ jobs:
           REL_APK="Beta-Secretary-latest-release.apk"
           DBG_APK="Beta-Secretary-latest-debug.apk"
           SHORT_SHA="${GITHUB_SHA::7}"
+          VCODE="$((100 + GITHUB_RUN_NUMBER))"
+          VNAME="0.4-dev.${GITHUB_RUN_NUMBER}"
           cp app/build/outputs/apk/release/app-release.apk "${REL_APK}"
           cp app/build/outputs/apk/debug/app-debug.apk "${DBG_APK}"
-          NOTES="อัปเดต **Training Program v1 (JSON) + หน้าเล่นท่า (tempo/1.5 Reps/Pulses 5/10x debug) + เช็กอาการ/คำเตือนรายท่า + สัปดาห์พัก (Deload) + การ์ด Soleus Pushup & แจ้งเตือนมื้ออาหาร** บนธีม **Strawberry Milk Pastel** อัตโนมัติจาก branch \`main\` (commit \`${SHORT_SHA}\`) — แนะนำดาวน์โหลด \`${REL_APK}\` (เปิด R8 Minify เซ็นด้วย debug key ติดตั้งทดสอบบนมือถือได้ทันที) หรือ \`${DBG_APK}\`"
+          NOTES="<!-- versionCode:${VCODE} versionName:${VNAME} -->
+          **เวอร์ชัน \`${VNAME}\` (#${VCODE}) • commit \`${SHORT_SHA}\`**
+          เซ็นด้วยกุญแจถาวรเดียวกันทุกบิลด์ สามารถ **ติดตั้งทับ (ข้อมูลไม่หาย)** และกดเช็กอัปเดตได้จากในแอป (โปรไฟล์ → อัปเดตแอป)
+          - แนะนำ \`${REL_APK}\` (R8 Minify ~78 MB) หรือ \`${DBG_APK}\` (~92 MB)"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${REL_APK}" "${DBG_APK}" --clobber
             gh release edit "${TAG}" \
-              --title "Beta Secretary Latest (Strawberry Milk • Release & Debug APK)" \
+              --title "Beta Secretary Latest (v${VNAME} • ติดตั้งทับได้)" \
               --notes "${NOTES}"
           else
             gh release create "${TAG}" "${REL_APK}" "${DBG_APK}" \
               --target main \
-              --title "Beta Secretary Latest (Strawberry Milk • Release & Debug APK)" \
+              --title "Beta Secretary Latest (v${VNAME} • ติดตั้งทับได้)" \
               --notes "${NOTES}" \
               --prerelease
           fi
