@@ -1,14 +1,20 @@
-# เบต้า • สมุดนัดส่วนตัว (Beta Secretary)
+<p align="center">
+  <img src="docs/app-icon.png" width="112" height="112" alt="ไอคอนแอปเบต้า ธีม Strawberry Milk" />
+</p>
 
-![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Compose%20BOM-2026.03.01-4285F4?logo=jetpackcompose&logoColor=white)
-![Material 3 Expressive](https://img.shields.io/badge/Material%203%20Expressive-1.5.0--alpha12-C93A72)
-![Theme](https://img.shields.io/badge/Theme-Strawberry%20Milk%20Pastel-FF9EC4)
-![Storage](https://img.shields.io/badge/Offline--First-Room%20%2B%20AES%20Backup-1F6E58)
-![Version](https://img.shields.io/badge/Version-0.3--dev-C93A72)
+<h1 align="center">เบต้า • สมุดนัดส่วนตัว (Beta Secretary)</h1>
 
-แอปผู้ช่วยและสมุดบันทึกชีวิตส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) มาพร้อมดีไซน์สไตล์ **Cozy Premium Anime** ธีม **Strawberry Milk Pastel** บน **Material 3 Expressive + 60fps Motion System** และมาสคอตสาวอนิเมะ **“เบต้า”** ที่โต้ตอบได้ครบ 9 อารมณ์ รองรับโหมดสว่าง/มืด, ฟอนต์ 200%, Reduce Motion (`ANIMATOR_DURATION_SCALE = 0`) และ TalkBack
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-3DDC84?logo=android&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Compose%20BOM-2026.03.01-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Material%203%20Expressive-1.5.0--alpha12-C93A72" alt="Material 3 Expressive" />
+  <img src="https://img.shields.io/badge/Theme-Strawberry%20Milk%20Pastel-FF9EC4" alt="Theme" />
+  <img src="https://img.shields.io/badge/Offline--First-Room%20%2B%20AES%20Backup-1F6E58" alt="Storage" />
+  <img src="https://img.shields.io/badge/Version-0.3--dev-C93A72" alt="Version" />
+</p>
+
+แอปผู้ช่วยและสมุดบันทึกชีวิตส่วนตัวภาษาไทยสำหรับ Android ที่ทำงานแบบ **Offline-First** เก็บข้อมูลทั้งหมดไว้ในเครื่องด้วย Room Database (ไม่มีบัญชีออนไลน์) มาพร้อมดีไซน์สไตล์ **Cozy Premium Anime** ธีม **Strawberry Milk Pastel** บน **Material 3 Expressive + 60fps Motion System**, **Android Adaptive Icon** (รองรับ Android 13+ Themed Icons และ Splash Screen เข้าชุดกัน) และมาสคอตสาวอนิเมะ **“เบต้า”** ที่โต้ตอบได้ครบ 9 อารมณ์ รองรับโหมดสว่าง/มืด, ฟอนต์ 200%, Reduce Motion (`ANIMATOR_DURATION_SCALE = 0`) และ TalkBack
 
 ---
 
@@ -214,8 +220,9 @@ app/src/main/java/app/beta/
 └── Looks.kt / Chibi.kt / FrameRun.kt
 
 app/proguard-rules.pro      # กฎ R8 / ProGuard สำหรับ Release APK
-app/src/main/res/drawable/  # splash_icon.xml, icon.xml, confetti_heart.xml, confetti_star.xml, confetti_paw.xml
-app/src/main/res/drawable-nodpi/  # beta_{normal..wink}.webp (9 อารมณ์) + 75 ลุค & ชิบิ
+app/src/main/res/mipmap/             # ic_launcher.xml, ic_launcher_round.xml (Adaptive Icon + Monochrome)
+app/src/main/res/drawable/           # ic_launcher_background.xml, ic_launcher_monochrome.xml, confetti_{heart,star,paw}.xml
+app/src/main/res/drawable-nodpi/     # ic_launcher_foreground.webp, splash_icon.webp, beta_{normal..wink}.webp (9 อารมณ์) + 75 ลุค & ชิบิ
 app/src/main/res/font/      # mali_*.ttf + ibm_plex_sans_thai_looped_*.ttf
 app/src/test/java/app/beta/
 ├── MotionTokensTest.kt     # ตรวจ Tokens, Reduce Motion, Thai >= 1.5x, >= 48dp และ WCAG AA contrast
